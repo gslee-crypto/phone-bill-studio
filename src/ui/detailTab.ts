@@ -3,6 +3,10 @@ import { AppState, nextManualRowId } from '../state';
 import { $, debounce, setFileBadge, showToast } from '../utils/dom';
 import { escapeHtml, formatMoney, getTodayStamp, normalizePhone, normalizeStr, parseNum, sanitizeHex } from '../utils/format';
 
+// [Step R2] 300건 초과 시 점진적 청크 렌더링으로 검색/필터 지연 원천 차단
+const CHUNK_SIZE = 300;
+let currentVisibleLimit = CHUNK_SIZE;
+
 export function renderDetailTab(): void {
   const c = AppState.computed;
   if (!c) return;
@@ -28,7 +32,10 @@ export function renderDetailTab(): void {
     return;
   }
 
-  $('tbodyDetail').innerHTML = list
+  const slice = list.slice(0, currentVisibleLimit);
+  const remaining = list.length - slice.length;
+
+  let html = slice
     .map(r => {
       const bg = sanitizeHex(r.colorHex, 'FFFFFF');
       const manualBadge = r.isManual
@@ -50,11 +57,25 @@ export function renderDetailTab(): void {
         </tr>`;
     })
     .join('');
+
+  if (remaining > 0) {
+    html += `
+      <tr>
+        <td colspan="8" class="px-4 py-3 text-center bg-slate-50">
+          <button type="button" id="btnLoadMoreDetail" class="px-4 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-indigo-50 hover:border-indigo-300 text-xs font-semibold text-indigo-700 transition-colors cursor-pointer">
+            + ${remaining}건 더 보기 (현재 ${slice.length} / 전체 ${list.length}건)
+          </button>
+        </td>
+      </tr>`;
+  }
+
+  $('tbodyDetail').innerHTML = html;
 }
 
 export function bindDetailTabEvents(onRecompute: () => void): void {
   $<HTMLSelectElement>('detailDeptFilter').addEventListener('change', e => {
     AppState.detailDeptFilter = (e.target as HTMLSelectElement).value;
+    currentVisibleLimit = CHUNK_SIZE;
     AppState.dirtyTabs.add('detail');
     renderDetailTab();
   });
@@ -63,6 +84,7 @@ export function bindDetailTabEvents(onRecompute: () => void): void {
     'input',
     debounce((e: Event) => {
       AppState.detailSearch = (e.target as HTMLInputElement).value.trim();
+      currentVisibleLimit = CHUNK_SIZE;
       AppState.dirtyTabs.add('detail');
       renderDetailTab();
     }, 150)
@@ -145,7 +167,15 @@ export function bindDetailTabEvents(onRecompute: () => void): void {
   });
 
   $('tbodyDetail').addEventListener('click', e => {
-    const delBtn = (e.target as HTMLElement).closest<HTMLElement>('.btn-del-manual-row');
+    const target = e.target as HTMLElement;
+
+    if (target.closest('#btnLoadMoreDetail')) {
+      currentVisibleLimit += CHUNK_SIZE;
+      renderDetailTab();
+      return;
+    }
+
+    const delBtn = target.closest<HTMLElement>('.btn-del-manual-row');
     if (!delBtn || !AppState.current) return;
     const rowId = delBtn.dataset.delManualRow;
     const idx = AppState.current.detailRows.findIndex(r => r.id === rowId);

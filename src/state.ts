@@ -9,6 +9,7 @@ import type {
   RemovedPhoneEntry,
   TabKey
 } from './types';
+import { $, setFileBadge } from './utils/dom';
 
 export interface AppStateShape {
   master: MasterData | null;
@@ -69,4 +70,23 @@ export function nextManualRowId(): string {
 
 export function nextActionLogId(): number {
   return actionLogSeq++;
+}
+
+/**
+ * [Step R1] 기준표 교체 시 중복으로 실행되던 초기화·배지 갱신을 단일 헬퍼로 통합
+ */
+export function applyNewMaster(master: MasterData, badgeLabel?: string): void {
+  AppState.master = master;
+  AppState.manualAssignLog = [];
+  AppState.removedLog = [];
+  AppState.collapsedMasterDepts.clear();
+  AppState.collapsedSummaryDepts.clear();
+  AppState.collapsedMailManagers.clear();
+
+  setFileBadge('badgeMaster', badgeLabel || `${master.fileName} (${master.depts.length}개 부서)`, 'indigo');
+  const metaEl = $('metaMaster');
+  if (metaEl) {
+    metaEl.textContent = master.metaInfo || '';
+    metaEl.classList.toggle('hidden', !master.metaInfo);
+  }
 }

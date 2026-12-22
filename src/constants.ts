@@ -1,7 +1,7 @@
 import type { BadgeTheme, PastelColor } from './types';
 
-export const APP_VERSION = 'v261222.3';
-export const RELEASE_NOTES = '맞춤 기준표 서식 생성기 추가 및 구버전 HTML 자동 업데이트 이동 안내 지원';
+export const APP_VERSION = 'v261222.4';
+export const RELEASE_NOTES = '중복 코드 제거, 상태 단일화, 대용량(300건+) 청크 렌더링, 빌드 URL 검증 게이트 적용';
 export const WEB_APP_URL = 'https://gslee-crypto.github.io/phone-bill-studio/';
 export const STANDALONE_FILENAME = '전화요금_스튜디오_단독실행.html';
 
@@ -26,6 +26,13 @@ export const EXCEL_THIN_BORDER = {
   bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
   right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
 };
+
+export const EXCEL_BORDER_OUTER_SIDE = { style: 'thin', color: { argb: 'FF94A3B8' } };
+export const EXCEL_BORDER_HEADER_BOTTOM = { style: 'medium', color: { argb: 'FF475569' } };
+export const EXCEL_BORDER_DEPT_BOTTOM = { style: 'medium', color: { argb: 'FF64748B' } };
+
+export const EXCEL_BASE_FONT = { name: '맑은 고딕', size: 10, color: { argb: 'FF1E293B' } };
+export const EXCEL_CENTER_ALIGN = { vertical: 'middle' as const, horizontal: 'center' as const };
 
 export const EXCEL_HEADER_FILL = {
   type: 'pattern',

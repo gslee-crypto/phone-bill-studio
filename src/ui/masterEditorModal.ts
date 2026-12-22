@@ -1,7 +1,7 @@
 import { DANGER_BTN_CLS, PASTEL_PALETTE } from '../constants';
 import { exportMasterExcel, exportMasterJson } from '../engine/masterExporter';
-import { AppState } from '../state';
-import { $, debounce, setFileBadge, showToast } from '../utils/dom';
+import { AppState, applyNewMaster } from '../state';
+import { $, debounce, showToast } from '../utils/dom';
 import { escapeHtml, getTodayStamp, normalizePhone, normalizeStr, sanitizeHex } from '../utils/format';
 
 let pendingConfirmAction: (() => void) | null = null;
@@ -43,25 +43,21 @@ export function closeMasterEditorModal(): void {
 }
 
 export function startBlankMaster(onRecompute: () => void): void {
-  AppState.master = {
-    fileName: `직접작성_기준표_${getTodayStamp()}.json`,
-    metaInfo: '직접 작성 모드',
-    depts: [
-      {
-        deptNum: '',
-        deptName: '',
-        accounts: [{ code: '', manager: '', colorHex: PASTEL_PALETTE[0].hex, phones: [] }]
-      }
-    ]
-  };
-  AppState.manualAssignLog = [];
-  AppState.removedLog = [];
-  AppState.collapsedMasterDepts.clear();
-  AppState.collapsedSummaryDepts.clear();
-  AppState.collapsedMailManagers.clear();
-  setFileBadge('badgeMaster', `${AppState.master.fileName} (직접 작성)`, 'indigo');
-  $('metaMaster').textContent = '직접 작성 모드';
-  $('metaMaster').classList.remove('hidden');
+  const fileName = `직접작성_기준표_${getTodayStamp()}.json`;
+  applyNewMaster(
+    {
+      fileName,
+      metaInfo: '직접 작성 모드',
+      depts: [
+        {
+          deptNum: '',
+          deptName: '',
+          accounts: [{ code: '', manager: '', colorHex: PASTEL_PALETTE[0].hex, phones: [] }]
+        }
+      ]
+    },
+    `${fileName} (직접 작성)`
+  );
   onRecompute();
   openMasterEditorModal();
   showToast('빈 기준표 작성을 시작합니다. 부서·계정·내선번호를 직접 입력해 주세요.', 'info');

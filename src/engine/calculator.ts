@@ -75,6 +75,12 @@ export function computeSettlement(
   const hasCurrent = Boolean(current);
   const { deptSet, deptNameMap, compositeMap, phoneOccurrences } = buildMasterIndexes(master);
 
+  // [Step R2] removedLog 선형 탐색(O(N))을 O(1) Map 조회로 최적화
+  const removedIdByKey = new Map<string, number>();
+  for (const rem of removedLog) {
+    removedIdByKey.set(`${rem.deptNum}|${rem.phone}`, rem.id);
+  }
+
   const rawCurrentRows = current ? current.detailRows : [];
   const filteredRows =
     hasMaster && deptSet.size > 0
@@ -303,7 +309,7 @@ export function computeSettlement(
     for (const [k, prv] of prevMap.entries()) {
       if (!currMap.has(k)) {
         const match = compositeMap.get(k);
-        const remEntry = removedLog.find(x => x.deptNum === prv.deptNum && x.phone === prv.phone);
+        const remLogId = removedIdByKey.get(k) ?? null;
         momEvents.push({
           type: 'removed',
           deptNum: prv.deptNum,
@@ -316,7 +322,7 @@ export function computeSettlement(
           rate: -100,
           dIdx: match ? match.dIdx : -1,
           aIdx: match ? match.aIdx : -1,
-          remLogId: remEntry ? remEntry.id : null
+          remLogId
         });
       }
     }

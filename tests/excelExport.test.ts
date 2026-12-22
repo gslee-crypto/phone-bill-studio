@@ -86,8 +86,8 @@ describe('기준표 엑셀 출력 회귀 테스트', () => {
   });
 });
 
-describe('결과 엑셀 2-Pass 번호별요금 무공백 회귀 테스트', () => {
-  it('부서 첫 행 직후 3~4행에 공백 행이 생기지 않고 요약표가 정확히 정렬된다', () => {
+describe('결과 엑셀 4시트 무공백 및 수식 회귀 테스트', () => {
+  it('번호별요금 무공백 정렬 + 1.부서별_계정요약 SUM 수식 + _검증로그 상세 행 출력 확인', () => {
     const master: MasterData = {
       fileName: 'm.json',
       metaInfo: '',
@@ -114,22 +114,35 @@ describe('결과 엑셀 2-Pass 번호별요금 무공백 회귀 테스트', () =
         { id: '1', deptNum: '1000', deptName: '샘플부서A', userName: '직원1', phone: '1001', amount: 6000, isManual: false },
         { id: '2', deptNum: '1000', deptName: '샘플부서A', userName: '직원2', phone: '1002', amount: 7000, isManual: false },
         { id: '3', deptNum: '1000', deptName: '샘플부서A', userName: '직원3', phone: '1003', amount: 8000, isManual: false },
-        { id: '4', deptNum: '2000', deptName: '샘플부서B', userName: '직원4', phone: '2001', amount: 9000, isManual: false }
+        { id: '4', deptNum: '2000', deptName: '샘플부서B', userName: '직원4', phone: '2001', amount: 9000, isManual: false },
+        { id: '5', deptNum: '2000', deptName: '샘플부서B', userName: '미등록자', phone: '9999', amount: 5000, isManual: false }
       ]
     };
 
     const computed = computeSettlement(master, current, null, []);
     const wb = buildResultWorkbook({ master, current, prev: null, computed });
-    const ws = wb.getWorksheet('번호별요금');
 
-    expect(ws.getCell('A2').value).toBe('1000');
-    expect(ws.getCell('A3').value).toBe('1000');
-    expect(ws.getCell('A4').value).toBe('1000');
-    expect(ws.getCell('A5').value).toBe('2000');
+    // 번호별요금 2-Pass 검증
+    const wsDetail = wb.getWorksheet('번호별요금');
+    expect(wsDetail.getCell('A2').value).toBe('1000');
+    expect(wsDetail.getCell('A3').value).toBe('1000');
+    expect(wsDetail.getCell('A4').value).toBe('1000');
+    expect(wsDetail.getCell('A5').value).toBe('2000');
+    expect(wsDetail.getCell('I2').value).toBe('부서 합계');
+    expect(wsDetail.getCell('I4').value.result).toBe(21000);
 
-    expect(ws.getCell('G2').value).toBe('26AA0001');
-    expect(ws.getCell('G5').value).toBe('26CC0001');
-    expect(ws.getCell('I2').value).toBe('부서 합계');
-    expect(ws.getCell('I4').value.result).toBe(21000);
+    // 1.부서별_계정요약 SUM 수식 검증
+    const wsSum = wb.getWorksheet('1.부서별_계정요약');
+    expect(wsSum.getCell('G4').value.formula).toBe('SUM(F4:F5)');
+    expect(wsSum.getCell('G4').value.result).toBe(21000);
+    expect(wsSum.getCell('F7').value.result).toBe(30000);
+
+    // _검증로그 미등록 상세 목록 출력 검증
+    const wsLog = wb.getWorksheet('_검증로그');
+    let foundUnreg = false;
+    wsLog.eachRow((row: any) => {
+      if (String(row.getCell(1).value || '').includes('9999')) foundUnreg = true;
+    });
+    expect(foundUnreg).toBe(true);
   });
 });

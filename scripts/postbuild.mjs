@@ -17,10 +17,16 @@ const extractConst = (name, fallback) => {
   return m ? m[1] : fallback;
 };
 
-const appVersion = extractConst('APP_VERSION', 'v261222.3');
+const appVersion = extractConst('APP_VERSION', 'v261222.4');
 const releaseNotes = extractConst('RELEASE_NOTES', '');
 const webAppUrl = extractConst('WEB_APP_URL', 'https://gslee-crypto.github.io/phone-bill-studio/');
 const standaloneFile = extractConst('STANDALONE_FILENAME', '전화요금_스튜디오_단독실행.html');
+
+// [Step R3] Prevent wrong repository URL regressions
+if (!webAppUrl.includes('phone-bill-studio')) {
+  console.error(`[postbuild] ERROR: WEB_APP_URL must point to phone-bill-studio! Got: ${webAppUrl}`);
+  process.exit(1);
+}
 
 const html = fs.readFileSync(indexHtmlPath, 'utf-8');
 
@@ -56,5 +62,5 @@ const versionManifest = {
 fs.writeFileSync(path.join(distDir, 'version.json'), JSON.stringify(versionManifest, null, 2), 'utf-8');
 
 const kb = (Buffer.byteLength(html, 'utf-8') / 1024).toFixed(1);
-console.log(`[postbuild] OK! Single-file bundle verified (${kb} KB, ${appVersion}).`);
+console.log(`[postbuild] OK! Single-file bundle verified (${kb} KB, ${appVersion}, URL OK).`);
 console.log(`[postbuild] Created: ${standaloneFile} & version.json`);
