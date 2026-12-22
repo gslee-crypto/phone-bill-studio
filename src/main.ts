@@ -1,4 +1,4 @@
-import { APP_VERSION, STANDALONE_FILENAME } from './constants';
+import { APP_VERSION } from './constants';
 import { loadDemoSampleData } from './demo/sampleData';
 import { computeSettlement } from './engine/calculator';
 import { exportMasterExcel, exportMasterJson } from './engine/masterExporter';
@@ -27,8 +27,13 @@ import {
   closeTemplateBuilderModal,
   openTemplateBuilderModal
 } from './ui/templateBuilderModal';
-import { $, ensureExcelJS, setFileBadge, showToast, syncMomChipUI, triggerDownload } from './utils/dom';
+import { $, ensureExcelJS, setFileBadge, showToast, syncMomChipUI } from './utils/dom';
 import { escapeHtml, formatMoney } from './utils/format';
+import {
+  bindUpdateBannerEvents,
+  checkForAppUpdate,
+  downloadLatestStandaloneFile
+} from './utils/versionCheck';
 
 function updateKPIsAndFilters(): void {
   const c = AppState.computed;
@@ -194,22 +199,6 @@ async function loadBillFile(file: File, targetType: 'current' | 'prev'): Promise
   }
 }
 
-async function downloadStandaloneHtml(): Promise<void> {
-  if (window.location.protocol === 'file:') {
-    showToast('현재 이미 단독실행 HTML 파일로 실행 중입니다. 이 파일 자체를 그대로 공유하시면 됩니다.', 'info');
-    return;
-  }
-  try {
-    const res = await fetch(`./${encodeURIComponent(STANDALONE_FILENAME)}?t=${Date.now()}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const htmlText = await res.text();
-    triggerDownload(new Blob([htmlText], { type: 'text/html;charset=utf-8' }), STANDALONE_FILENAME);
-    showToast(`개인정보 0% 단독실행 파일(${STANDALONE_FILENAME})을 저장했습니다.`, 'success');
-  } catch {
-    showToast('단독실행 파일은 GitHub Pages 배포 주소에서 내려받을 수 있습니다.', 'warning');
-  }
-}
-
 function resetAppState(): void {
   AppState.master = null;
   AppState.current = null;
@@ -327,7 +316,7 @@ function initApp(): void {
     }
   });
 
-  $('btnDownloadStandalone').addEventListener('click', downloadStandaloneHtml);
+  $('btnDownloadStandalone').addEventListener('click', downloadLatestStandaloneFile);
   $('btnLoadSample').addEventListener('click', () => {
     loadDemoSampleData(() => {
       recomputeAll();
@@ -355,6 +344,10 @@ function initApp(): void {
   bindTemplateBuilderEvents(recomputeAll);
   bindMappingModalEvents(applyParsedBillToState);
   bindHelpModalEvents();
+  bindUpdateBannerEvents();
+
+  // Check for newer version on startup (works in both GitHub Pages & local file:// HTML)
+  checkForAppUpdate(false);
 
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;

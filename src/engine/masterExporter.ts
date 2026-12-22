@@ -53,7 +53,6 @@ export function buildMasterWorkbook(
   const baseFont = { name: '맑은 고딕', size: 10, color: { argb: 'FF1E293B' } };
   const centerAlign = { vertical: 'middle', horizontal: 'center' };
 
-  // Row 1: KPI Dashboard Banner
   const row1 = ws.getRow(1);
   row1.height = 28;
   ws.mergeCells('C1:E1');
@@ -117,7 +116,6 @@ export function buildMasterWorkbook(
     row1.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
   }
 
-  // Row 2: Column Headers
   const headerArr: Array<string | null> = [null, null, '부서번호', '사용부서', '집행계정', '계정책임자', '회선 수', '전화번호'];
   while (headerArr.length < phoneEndCol) headerArr.push(null);
   const row2 = ws.addRow(headerArr);
@@ -137,7 +135,6 @@ export function buildMasterWorkbook(
     };
   }
 
-  // Data Rows (Empty text cells MUST be null so COUNTA never counts blank template cells)
   let curRow = 3;
   for (const dept of depts) {
     if (!dept.accounts.length) continue;
@@ -241,7 +238,6 @@ export function buildMasterWorkbook(
   ws.views = [{ state: 'frozen', xSplit: 7, ySplit: 2 }];
   ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
 
-  // Sheet 2: Guide & Palette
   const wsGuide = wb.addWorksheet('작성안내');
   const gTitle = wsGuide.addRow([`전화요금 기준표 편집 안내 및 색상 팔레트 (${APP_VERSION})`]);
   gTitle.height = 28;

@@ -4,9 +4,20 @@ import { computeSettlement } from '../src/engine/calculator';
 import { buildMasterWorkbook } from '../src/engine/masterExporter';
 import { buildResultWorkbook } from '../src/engine/resultExporter';
 import type { BillData, MasterData } from '../src/types';
+import { compareVersions } from '../src/utils/versionCheck';
 
 beforeAll(() => {
   globalThis.ExcelJS = ExcelJS;
+});
+
+describe('버전 비교 유틸 회귀 테스트', () => {
+  it('vYYMMDD.N 형식 버전을 숫자 기준으로 정확히 비교한다', () => {
+    expect(compareVersions('v261222.4', 'v261222.3')).toBe(1);
+    expect(compareVersions('v261222.10', 'v261222.2')).toBe(1);
+    expect(compareVersions('v261223.1', 'v261222.9')).toBe(1);
+    expect(compareVersions('v261222.3', 'v261222.3')).toBe(0);
+    expect(compareVersions('v261222.2', 'v261222.3')).toBe(-1);
+  });
 });
 
 describe('기준표 엑셀 출력 회귀 테스트', () => {
