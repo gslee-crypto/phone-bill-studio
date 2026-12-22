@@ -19,7 +19,7 @@ const extractConst = (name, fallback) => {
 
 const appVersion = extractConst('APP_VERSION', 'v261222.3');
 const releaseNotes = extractConst('RELEASE_NOTES', '');
-const webAppUrl = extractConst('WEB_APP_URL', 'https://gslee-crypto.github.io/research-check-phase2/');
+const webAppUrl = extractConst('WEB_APP_URL', 'https://gslee-crypto.github.io/phone-bill-studio/');
 const standaloneFile = extractConst('STANDALONE_FILENAME', '전화요금_스튜디오_단독실행.html');
 
 const html = fs.readFileSync(indexHtmlPath, 'utf-8');

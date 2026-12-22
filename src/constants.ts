@@ -2,7 +2,7 @@ import type { BadgeTheme, PastelColor } from './types';
 
 export const APP_VERSION = 'v261222.3';
 export const RELEASE_NOTES = '맞춤 기준표 서식 생성기 추가 및 구버전 HTML 자동 업데이트 이동 안내 지원';
-export const WEB_APP_URL = 'https://gslee-crypto.github.io/research-check-phase2/';
+export const WEB_APP_URL = 'https://gslee-crypto.github.io/phone-bill-studio/';
 export const STANDALONE_FILENAME = '전화요금_스튜디오_단독실행.html';
 
 export const PASTEL_PALETTE: PastelColor[] = [
