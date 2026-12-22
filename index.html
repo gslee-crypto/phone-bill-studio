@@ -45,7 +45,7 @@
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">전화요금 자동 분할 &amp; 정산 검증 스튜디오</h1>
-            <span id="appVersionBadge" class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono text-[11px] font-bold">v261222.1</span>
+            <span id="appVersionBadge" class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono text-[11px] font-bold">v261222.2</span>
           </div>
           <p class="text-xs text-slate-500">100% 브라우저 로컬 처리 · 데이터 외부 전송 없음 · 서식·색상 유지 새 엑셀 출력</p>
         </div>
@@ -124,10 +124,10 @@
 
       <!-- Helper Bar: Create Master Without File -->
       <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-500">
-        <span>기준표 파일이 없으신가요? 표준 서식을 내려받거나 프로그램 안에서 직접 제작해 바로 사용할 수 있습니다.</span>
+        <span>기준표 파일이 없으신가요? 부서·계정 수에 맞춘 엑셀 서식을 생성하거나 프로그램에서 바로 제작할 수 있습니다.</span>
         <div class="flex items-center gap-2">
           <button id="btnDownloadTemplate" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-medium transition-colors cursor-pointer">
-            기준표 빈 서식(.xlsx) 다운
+            맞춤 기준표 서식(.xlsx) 생성
           </button>
           <button id="btnStartBlankMaster" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-indigo-200 hover:bg-indigo-50 text-indigo-700 font-semibold transition-colors cursor-pointer">
             새 기준표 직접 만들기
@@ -488,6 +488,62 @@
     </div>
   </div>
 
+  <!-- Custom Template Builder Modal (NEW in v261222.2) -->
+  <div id="templateBuilderModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">맞춤 기준표 서식 생성기</h2>
+          <p class="text-xs text-slate-500 mt-0.5">부서 수와 각 부서의 계정 수를 지정하면 병합·색상·수식이 완성된 엑셀 서식을 바로 생성합니다.</p>
+        </div>
+        <button id="btnCloseTemplateModal" type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors cursor-pointer">✕</button>
+      </div>
+
+      <!-- Quick Bulk Generator Bar -->
+      <div class="px-5 py-3 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="font-bold text-slate-600">빠른 생성</span>
+          <label class="inline-flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
+            <span class="text-slate-500">부서 수</span>
+            <input id="tplQuickDeptCount" type="number" min="1" max="30" value="3" class="w-12 px-1.5 py-0.5 rounded border border-slate-300 bg-white text-center font-mono font-bold" />
+          </label>
+          <label class="inline-flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
+            <span class="text-slate-500">부서당 계정</span>
+            <input id="tplQuickAccCount" type="number" min="1" max="20" value="3" class="w-12 px-1.5 py-0.5 rounded border border-slate-300 bg-white text-center font-mono font-bold" />
+          </label>
+          <button id="btnTplQuickApply" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold cursor-pointer">일괄 적용</button>
+        </div>
+        <button id="btnTplAddDept" type="button" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold cursor-pointer">
+          + 부서 1개 추가
+        </button>
+      </div>
+
+      <!-- Per-Department Account Count List -->
+      <div id="templateDeptList" class="p-5 overflow-y-auto table-scroll space-y-2.5 flex-1 bg-slate-50/50"></div>
+
+      <!-- Footer -->
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <div id="templateBuilderStats" class="text-xs font-semibold text-slate-600">총 3개 부서 · 9개 계정 · 내선 입력 10칸</div>
+          <div class="inline-flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1 text-[11px]" title="전화번호(내선) 입력 칸 수 (5칸 단위)">
+            <span class="font-semibold text-slate-500">내선 칸</span>
+            <button id="btnTplPhoneColsMinus" type="button" class="w-5 h-5 rounded bg-white border border-slate-300 text-slate-600 hover:bg-slate-100 font-bold leading-none cursor-pointer">-</button>
+            <span id="templatePhoneColsLabel" class="font-mono font-bold text-indigo-700 px-1 min-w-[36px] text-center">10칸</span>
+            <button id="btnTplPhoneColsPlus" type="button" class="w-5 h-5 rounded bg-white border border-slate-300 text-slate-600 hover:bg-slate-100 font-bold leading-none cursor-pointer">+</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnTplOpenInEditor" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-colors cursor-pointer">
+            웹 편집기에서 바로 작성
+          </button>
+          <button id="btnTplDownloadExcel" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs transition-colors cursor-pointer">
+            맞춤 서식(.xlsx) 다운로드
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Interactive Sheet & Column Mapping Modal -->
   <div id="mappingModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
     <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden">
@@ -559,17 +615,16 @@
       <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
         <div>
           <h2 class="text-base font-bold text-slate-900">전화요금 스튜디오 사용설명서</h2>
-          <p class="text-xs text-slate-500 mt-0.5">기준표 준비(업로드 · 직접 제작)부터 월별 정산 검증 · 엑셀 출력까지 핵심 안내</p>
+          <p class="text-xs text-slate-500 mt-0.5">기준표 준비(업로드 · 맞춤 서식 생성 · 직접 제작)부터 월별 정산 검증 · 엑셀 출력까지 핵심 안내</p>
         </div>
         <button id="btnCloseHelpModal" type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors cursor-pointer">✕</button>
       </div>
 
       <div class="p-5 overflow-y-auto table-scroll space-y-4 text-xs text-slate-700 leading-relaxed">
-        <!-- Quick Start 3-Step -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div class="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5 space-y-1">
             <div class="font-bold text-indigo-800">STEP 1. 기준표 준비</div>
-            <p class="text-slate-600">기존 기준표(<b>.xlsx / .json</b>)를 올리거나, 파일이 없다면 <b>[새 기준표 직접 만들기]</b>로 바로 제작합니다.</p>
+            <p class="text-slate-600">기존 기준표(<b>.xlsx / .json</b>)를 올리거나, <b>[맞춤 기준표 서식 생성]</b>으로 부서·계정 수에 맞는 서식을 만듭니다.</p>
           </div>
           <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-1">
             <div class="font-bold text-emerald-800">STEP 2. 당월·전월 업로드</div>
@@ -582,10 +637,10 @@
         </div>
 
         <div class="rounded-xl border border-slate-200 p-4 space-y-2">
-          <h3 class="font-bold text-slate-900 text-sm">1. 기준표가 없는 경우 (직접 제작 · 빈 서식 활용)</h3>
+          <h3 class="font-bold text-slate-900 text-sm">1. 기준표가 없는 경우 (맞춤 서식 생성 · 직접 제작)</h3>
           <ul class="list-disc pl-4 space-y-1 text-slate-600">
-            <li><b>프로그램에서 직접 제작:</b> 업로드 카드 아래 <b>[새 기준표 직접 만들기]</b>를 누르면 전용 편집기가 열립니다. 부서번호·부서명·집행계정·책임자·파스텔 색상·4자리 내선번호(쉼표 다중 입력 가능)를 입력한 뒤 <b>[기준표(.xlsx) 저장]</b> 또는 <b>[기준표(.json) 저장]</b>으로 보관하세요.</li>
-            <li><b>엑셀 서식으로 제작:</b> <b>[기준표 빈 서식(.xlsx) 다운]</b>을 받으면 회선 수 자동 수식(<code>=COUNTA</code>), 앞자리 0 보존 텍스트 서식, 중복 번호 빨간색 자동 경고, 7색 팔레트 작성안내가 포함된 서식이 내려받아집니다.</li>
+            <li><b>맞춤 기준표 서식(.xlsx) 생성:</b> 부서 수와 각 부서의 계정 수(및 내선 입력칸 수)를 지정하면 부서 병합·파스텔 색상·회선 수 자동 수식(<code>=COUNTA</code>)·중복 번호 경고가 모두 완성된 엑셀 서식을 바로 내려받을 수 있습니다.</li>
+            <li><b>웹 편집기에서 바로 작성:</b> 맞춤 서식 생성기에서 <b>[웹 편집기에서 바로 작성]</b>을 누르거나 <b>[새 기준표 직접 만들기]</b>를 눌러 브라우저 안에서 바로 입력한 뒤 <b>.xlsx / .json</b>으로 저장할 수 있습니다.</li>
             <li><b>연도 변경 1초 처리:</b> 기준표 편집기 상단의 <b>연도 치환(예: 26 → 27)</b>으로 모든 집행계정 코드를 일괄 변경할 수 있습니다.</li>
           </ul>
         </div>
@@ -613,7 +668,7 @@
     </div>
   </div>
 
-  <!-- Custom Confirm Modal (No window.confirm) -->
+  <!-- Custom Confirm Modal -->
   <div id="confirmModal" class="hidden fixed inset-0 z-[55] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-200 bg-slate-50">

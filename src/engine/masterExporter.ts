@@ -21,18 +21,30 @@ export function getEffectiveMasterDepts(master: MasterData | null = AppState.mas
 
 export function buildMasterWorkbook(
   depts: MasterDept[],
-  { isTemplate = false, spareCols = 5 }: { isTemplate?: boolean; spareCols?: number } = {}
+  {
+    isTemplate = false,
+    spareCols = 5,
+    minPhoneCols = 10
+  }: { isTemplate?: boolean; spareCols?: number; minPhoneCols?: number } = {}
 ): { wb: any; totalPhoneCols: number; spareActual: number } {
   const wb = new globalThis.ExcelJS.Workbook();
   const ws = wb.addWorksheet('계정분할');
 
   const maxPhones = depts.reduce((m, d) => Math.max(m, ...d.accounts.map(a => a.phones.length), 0), 0);
-  const totalPhoneCols = Math.max(10, Math.ceil((maxPhones + spareCols) / 5) * 5);
+  const totalPhoneCols = Math.max(minPhoneCols, Math.ceil((maxPhones + spareCols) / 5) * 5);
   const phoneStartCol = 8; // H열
   const phoneEndCol = phoneStartCol + totalPhoneCols - 1;
   const phoneEndLetter = colIndexToLetter(phoneEndCol);
 
   const totalAccountsCount = depts.reduce((s, d) => s + d.accounts.length, 0);
+  const actualAccountCount = depts.reduce(
+    (s, d) => s + d.accounts.filter(a => Boolean(a.code && a.code.trim())).length,
+    0
+  );
+  const actualPhoneCount = depts.reduce(
+    (s, d) => s + d.accounts.reduce((as, a) => as + a.phones.map(normalizePhone).filter(Boolean).length, 0),
+    0
+  );
   const formulaEndRow = Math.max(200, totalAccountsCount + 60);
 
   const borderOuterSide = { style: 'thin', color: { argb: 'FF94A3B8' } };
@@ -68,8 +80,20 @@ export function buildMasterWorkbook(
   }
 
   const kpiPairs = [
-    { lblCol: 'F1', lbl: '총 계정 수', valCol: 'G1', formula: `COUNTA(E3:E${formulaEndRow})&"개"` },
-    { lblCol: 'H1', lbl: '총 내선 수', valCol: 'I1', formula: `SUM(G3:G${formulaEndRow})&"회선"` }
+    {
+      lblCol: 'F1',
+      lbl: '총 계정 수',
+      valCol: 'G1',
+      formula: `COUNTA(E3:E${formulaEndRow})&"개"`,
+      result: `${actualAccountCount}개`
+    },
+    {
+      lblCol: 'H1',
+      lbl: '총 내선 수',
+      valCol: 'I1',
+      formula: `SUM(G3:G${formulaEndRow})&"회선"`,
+      result: `${actualPhoneCount}회선`
+    }
   ];
   kpiPairs.forEach(k => {
     const lc = ws.getCell(k.lblCol);
@@ -79,7 +103,7 @@ export function buildMasterWorkbook(
     lc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
 
     const vc = ws.getCell(k.valCol);
-    vc.value = { formula: k.formula };
+    vc.value = { formula: k.formula, result: k.result };
     vc.font = { name: '맑은 고딕', size: 10, bold: true, color: { argb: 'FF1D4ED8' } };
     vc.alignment = centerAlign;
     vc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFF6FF' } };
@@ -113,7 +137,7 @@ export function buildMasterWorkbook(
     };
   }
 
-  // Data Rows
+  // Data Rows (Empty text cells MUST be null so COUNTA never counts blank template cells)
   let curRow = 3;
   for (const dept of depts) {
     if (!dept.accounts.length) continue;
@@ -121,7 +145,16 @@ export function buildMasterWorkbook(
     dept.accounts.forEach((acc, aIdx) => {
       const isLastInDept = aIdx === dept.accounts.length - 1;
       const cleanPhones = acc.phones.map(normalizePhone).filter(Boolean);
-      const rVals: Array<string | null> = [null, null, dept.deptNum, dept.deptName, acc.code, acc.manager, null, ...cleanPhones];
+      const rVals: Array<string | null> = [
+        null,
+        null,
+        dept.deptNum || null,
+        dept.deptName || null,
+        acc.code || null,
+        acc.manager || null,
+        null,
+        ...cleanPhones
+      ];
       while (rVals.length < phoneEndCol) rVals.push(null);
 
       const row = ws.addRow(rVals);
@@ -314,23 +347,39 @@ export async function exportMasterExcel(): Promise<void> {
   showToast(`기준표 엑셀(.xlsx)을 저장했습니다 (여유 열 ${spareActual}칸 · 수식·중복경고 포함).`, 'success');
 }
 
-export async function downloadMasterTemplate(): Promise<void> {
+export async function downloadCustomMasterTemplate(depts: MasterDept[], minPhoneCols = 10): Promise<void> {
   if (!ensureExcelJS()) return;
-  const blankDepts: MasterDept[] = [
+  if (!depts.length) {
+    showToast('최소 1개 이상의 부서를 구성해 주세요.', 'warning');
+    return;
+  }
+  const totalAccs = depts.reduce((s, d) => s + d.accounts.length, 0);
+  const { wb, totalPhoneCols } = buildMasterWorkbook(depts, {
+    isTemplate: true,
+    spareCols: 5,
+    minPhoneCols
+  });
+  const buf = await wb.xlsx.writeBuffer();
+  triggerDownload(
+    new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+    `전화요금_기준표_맞춤서식_${getTodayStamp()}.xlsx`
+  );
+  showToast(
+    `맞춤 서식 저장 완료 (${depts.length}개 부서 · ${totalAccs}개 계정 · 내선 ${totalPhoneCols}칸 · 수식/병합/색상 포함)`,
+    'success'
+  );
+}
+
+export async function downloadMasterTemplate(): Promise<void> {
+  const defaultDepts: MasterDept[] = [
     {
       deptNum: '',
       deptName: '',
       accounts: [
-        { code: '', manager: '', colorHex: 'E2EFDA', phones: [] },
-        { code: '', manager: '', colorHex: 'DDEBF7', phones: [] }
+        { code: '', manager: '', colorHex: PASTEL_PALETTE[0].hex, phones: [] },
+        { code: '', manager: '', colorHex: PASTEL_PALETTE[1].hex, phones: [] }
       ]
     }
   ];
-  const { wb } = buildMasterWorkbook(blankDepts, { isTemplate: true, spareCols: 5 });
-  const buf = await wb.xlsx.writeBuffer();
-  triggerDownload(
-    new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-    `전화요금_기준표_빈서식.xlsx`
-  );
-  showToast('기준표 빈 서식(.xlsx)을 내려받았습니다 (수식·중복경고·작성안내 포함).', 'success');
+  await downloadCustomMasterTemplate(defaultDepts, 10);
 }

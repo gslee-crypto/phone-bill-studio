@@ -20,15 +20,44 @@ describe('기준표 엑셀 출력 회귀 테스트', () => {
     ];
     const { wb, totalPhoneCols } = buildMasterWorkbook(depts, { isTemplate: false, spareCols: 5 });
     const ws = wb.getWorksheet('계정분할');
-    expect(totalPhoneCols).toBe(10); // maxPhones(2) + 5 = 7 -> 5단위 올림 10
+    expect(totalPhoneCols).toBe(10);
 
     const row3 = ws.getRow(3);
     expect(row3.getCell(7).value.result).toBe(2);
     expect(row3.getCell(8).value).toBe('1001');
     expect(row3.getCell(9).value).toBe('0102');
-    // 여유 열(10열 이후)은 null이어야 함
     expect(row3.getCell(10).value).toBeNull();
     expect(row3.getCell(11).value).toBeNull();
+  });
+
+  it('맞춤 빈 서식은 빈 코드 셀이 null로 생성되어 총 계정 수가 0개로 유지되고 지정한 내선 칸이 적용된다', () => {
+    const customDepts = [
+      {
+        deptNum: '',
+        deptName: '',
+        accounts: [
+          { code: '', manager: '', colorHex: 'E2EFDA', phones: [] },
+          { code: '', manager: '', colorHex: 'DDEBF7', phones: [] }
+        ]
+      },
+      {
+        deptNum: '',
+        deptName: '',
+        accounts: [{ code: '', manager: '', colorHex: 'E2EFDA', phones: [] }]
+      }
+    ];
+    const { wb, totalPhoneCols } = buildMasterWorkbook(customDepts, {
+      isTemplate: true,
+      spareCols: 5,
+      minPhoneCols: 15
+    });
+    const ws = wb.getWorksheet('계정분할');
+    expect(totalPhoneCols).toBe(15);
+    expect(ws.getCell('G1').value.result).toBe('0개');
+    expect(ws.getCell('I1').value.result).toBe('0회선');
+    expect(ws.getCell('E3').value).toBeNull();
+    expect(ws.getCell('E4').value).toBeNull();
+    expect(ws.getCell('E5').value).toBeNull();
   });
 
   it('최다 내선 수가 10개이면 여유열 +5칸 적용 시 15칸으로 자동 확장된다', () => {
@@ -82,13 +111,11 @@ describe('결과 엑셀 2-Pass 번호별요금 무공백 회귀 테스트', () =
     const wb = buildResultWorkbook({ master, current, prev: null, computed });
     const ws = wb.getWorksheet('번호별요금');
 
-    // 2~5행까지 A열(부서번호)에 공백이 단 1건도 없어야 함
     expect(ws.getCell('A2').value).toBe('1000');
     expect(ws.getCell('A3').value).toBe('1000');
     expect(ws.getCell('A4').value).toBe('1000');
     expect(ws.getCell('A5').value).toBe('2000');
 
-    // 우측 요약표: 1000 부서는 2~4행, 2000 부서는 5~7행에 정확히 배치
     expect(ws.getCell('G2').value).toBe('26AA0001');
     expect(ws.getCell('G5').value).toBe('26CC0001');
     expect(ws.getCell('I2').value).toBe('부서 합계');

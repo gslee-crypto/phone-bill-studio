@@ -1,6 +1,6 @@
 import type { BadgeTheme, PastelColor } from './types';
 
-export const APP_VERSION = 'v261222.1';
+export const APP_VERSION = 'v261222.2';
 export const STANDALONE_FILENAME = '전화요금_스튜디오_단독실행.html';
 
 export const PASTEL_PALETTE: PastelColor[] = [

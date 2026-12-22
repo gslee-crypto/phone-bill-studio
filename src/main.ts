@@ -1,7 +1,7 @@
 import { APP_VERSION, STANDALONE_FILENAME } from './constants';
 import { loadDemoSampleData } from './demo/sampleData';
 import { computeSettlement } from './engine/calculator';
-import { downloadMasterTemplate, exportMasterExcel, exportMasterJson } from './engine/masterExporter';
+import { exportMasterExcel, exportMasterJson } from './engine/masterExporter';
 import { exportResultExcel } from './engine/resultExporter';
 import { autoDetectBillMapping, extractBillDataFromWorkbook } from './parsers/billParser';
 import { parseMasterFile } from './parsers/masterParser';
@@ -22,6 +22,11 @@ import {
   syncSpareColsLabel
 } from './ui/masterEditorModal';
 import { bindSummaryTabEvents, renderSummaryTab } from './ui/summaryTab';
+import {
+  bindTemplateBuilderEvents,
+  closeTemplateBuilderModal,
+  openTemplateBuilderModal
+} from './ui/templateBuilderModal';
 import { $, ensureExcelJS, setFileBadge, showToast, syncMomChipUI, triggerDownload } from './utils/dom';
 import { escapeHtml, formatMoney } from './utils/format';
 
@@ -234,6 +239,7 @@ function resetAppState(): void {
   });
   syncSpareColsLabel();
   closeMasterEditorModal();
+  closeTemplateBuilderModal();
   closeMappingModal();
   closeHelpModal();
   closeConfirmModal();
@@ -329,7 +335,7 @@ function initApp(): void {
     });
   });
   $('btnReset').addEventListener('click', resetAppState);
-  $('btnDownloadTemplate').addEventListener('click', downloadMasterTemplate);
+  $('btnDownloadTemplate').addEventListener('click', openTemplateBuilderModal);
   $('btnStartBlankMaster').addEventListener('click', () => startBlankMaster(recomputeAll));
 
   $('btnOpenMasterEditor').addEventListener('click', openMasterEditorModal);
@@ -346,6 +352,7 @@ function initApp(): void {
   bindExceptionsTabEvents(recomputeAll);
   bindMailTabEvents();
   bindMasterEditorEvents(recomputeAll);
+  bindTemplateBuilderEvents(recomputeAll);
   bindMappingModalEvents(applyParsedBillToState);
   bindHelpModalEvents();
 
@@ -353,6 +360,10 @@ function initApp(): void {
     if (e.key !== 'Escape') return;
     if (!$('confirmModal').classList.contains('hidden')) {
       closeConfirmModal();
+      return;
+    }
+    if (!$('templateBuilderModal').classList.contains('hidden')) {
+      closeTemplateBuilderModal();
       return;
     }
     if (!$('helpModal').classList.contains('hidden')) {
