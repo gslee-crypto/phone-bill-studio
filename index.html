@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>전화요금 자동 분할 및 정산 검증 스튜디오</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style id="appCustomStyles">
+    body {
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+    }
+    .drop-active {
+      border-color: #4f46e5 !important;
+      background-color: #eef2ff !important;
+    }
+    .table-scroll::-webkit-scrollbar { width: 7px; height: 7px; }
+    .table-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+    .table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    .table-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- CDN Load Warning -->
+  <div id="cdnErrorBanner" class="hidden bg-rose-600 text-white px-4 py-2.5 text-center text-xs sm:text-sm font-semibold">
+    ⚠️ 외부 라이브러리(ExcelJS)를 불러오지 못했습니다. 인터넷 연결 상태를 확인하거나 잠시 후 새로고침해 주세요.
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">전화요금 자동 분할 &amp; 정산 검증 스튜디오</h1>
+            <span id="appVersionBadge" class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono text-[11px] font-bold">v261222.1</span>
+          </div>
+          <p class="text-xs text-slate-500">100% 브라우저 로컬 처리 · 데이터 외부 전송 없음 · 서식·색상 유지 새 엑셀 출력</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnOpenHelpModal" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition-colors cursor-pointer">
+          사용설명서
+        </button>
+        <button id="btnDownloadStandalone" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-white hover:bg-slate-900 transition-colors cursor-pointer">
+          단독실행 HTML 다운
+        </button>
+        <button id="btnLoadSample" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors cursor-pointer">
+          샘플 데이터 체험
+        </button>
+        <button id="btnReset" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer">
+          초기화
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1">
+
+    <!-- Step 1: Upload Cards -->
+    <section class="space-y-2.5">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div id="dropMaster" class="bg-white rounded-2xl border-2 border-dashed border-slate-200 p-5 text-center hover:border-indigo-400 hover:bg-indigo-50/30 transition-all cursor-pointer shadow-sm flex flex-col items-center justify-center relative">
+          <input id="inputMaster" type="file" accept=".xlsx,.xlsm,.json" class="hidden" />
+          <div class="w-11 h-11 mb-3 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+          </div>
+          <div class="text-sm font-bold text-slate-900">1. 계정분할 기준표 <span class="ml-1 px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 text-[11px] font-semibold">필수</span></div>
+          <p class="text-xs text-slate-500 mt-1">보유한 엑셀(.xlsx/.xlsm) 또는 JSON(.json) 드래그</p>
+          <div id="badgeMaster" class="mt-3 px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-medium text-slate-500 max-w-full truncate">선택된 파일 없음</div>
+          <div class="mt-1 flex items-center justify-center gap-1.5 max-w-full min-h-[18px]">
+            <span id="metaMaster" class="hidden text-[11px] text-slate-400 truncate"></span>
+          </div>
+        </div>
+
+        <div id="dropCurrent" class="bg-white rounded-2xl border-2 border-dashed border-slate-200 p-5 text-center hover:border-emerald-400 hover:bg-emerald-50/30 transition-all cursor-pointer shadow-sm flex flex-col items-center justify-center relative">
+          <input id="inputCurrent" type="file" accept=".xlsx,.xlsm" class="hidden" />
+          <div class="w-11 h-11 mb-3 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          </div>
+          <div class="text-sm font-bold text-slate-900">2. 당월 전화요금 파일 <span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px] font-semibold">정산용</span></div>
+          <p class="text-xs text-slate-500 mt-1">시트명·헤더 자동 탐지 (서식 변경 시 수동 매핑)</p>
+          <div id="badgeCurrent" class="mt-3 px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-medium text-slate-500 max-w-full truncate">선택된 파일 없음</div>
+          <div class="mt-1 flex items-center justify-center gap-1.5 max-w-full min-h-[18px]">
+            <span id="metaCurrent" class="hidden text-[11px] text-slate-400 truncate"></span>
+            <button id="btnMapCurrent" type="button" class="hidden shrink-0 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-indigo-100 text-[10px] font-semibold text-slate-600 hover:text-indigo-700 transition-colors cursor-pointer">매핑 설정</button>
+          </div>
+        </div>
+
+        <div id="dropPrev" class="bg-white rounded-2xl border-2 border-dashed border-slate-200 p-5 text-center hover:border-amber-400 hover:bg-amber-50/30 transition-all cursor-pointer shadow-sm flex flex-col items-center justify-center relative">
+          <input id="inputPrev" type="file" accept=".xlsx,.xlsm" class="hidden" />
+          <div class="w-11 h-11 mb-3 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+            </svg>
+          </div>
+          <div class="text-sm font-bold text-slate-900">3. 전월 전화요금 파일 <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[11px] font-medium">선택</span></div>
+          <p class="text-xs text-slate-500 mt-1">신규 발급·제외 번호 &amp; 요금 급증(+30%↑) 탐지</p>
+          <div id="badgePrev" class="mt-3 px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-medium text-slate-500 max-w-full truncate">선택된 파일 없음</div>
+          <div class="mt-1 flex items-center justify-center gap-1.5 max-w-full min-h-[18px]">
+            <span id="metaPrev" class="hidden text-[11px] text-slate-400 truncate"></span>
+            <button id="btnMapPrev" type="button" class="hidden shrink-0 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-indigo-100 text-[10px] font-semibold text-slate-600 hover:text-indigo-700 transition-colors cursor-pointer">매핑 설정</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Helper Bar: Create Master Without File -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-500">
+        <span>기준표 파일이 없으신가요? 표준 서식을 내려받거나 프로그램 안에서 직접 제작해 바로 사용할 수 있습니다.</span>
+        <div class="flex items-center gap-2">
+          <button id="btnDownloadTemplate" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-medium transition-colors cursor-pointer">
+            기준표 빈 서식(.xlsx) 다운
+          </button>
+          <button id="btnStartBlankMaster" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-indigo-200 hover:bg-indigo-50 text-indigo-700 font-semibold transition-colors cursor-pointer">
+            새 기준표 직접 만들기
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Action Toolbar -->
+    <section id="actionToolbar" class="hidden bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+        <span id="statusSummaryText" class="text-xs sm:text-sm font-semibold text-slate-700">데이터 로드 완료</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnOpenMasterEditor" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+          기준표 편집 (계정·내선번호)
+        </button>
+        <button id="btnExportResult" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shadow-xs transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+          결과 엑셀(.xlsx) 저장
+        </button>
+        <button id="btnExportMasterExcel" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors cursor-pointer">
+          기준표(.xlsx) 저장
+        </button>
+        <button id="btnExportMasterJson" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-white hover:bg-amber-600 transition-colors cursor-pointer">
+          기준표(.json) 저장
+        </button>
+      </div>
+    </section>
+
+    <!-- KPI Cards -->
+    <section id="kpiSection" class="hidden grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-semibold text-slate-500">당월 분할 총 요금</div>
+        <div id="kpiTotalAmount" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">0원</div>
+        <div id="kpiTotalLines" class="text-xs text-slate-500 mt-1">0회선 (등록 부서 0개)</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-semibold text-slate-500">부서별 정산 검증</div>
+        <div id="kpiValidation" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">-</div>
+        <div id="kpiValidationSub" class="text-xs text-slate-500 mt-1">부서별요금 시트 대조</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-semibold text-slate-500">예외 · 점검 필요</div>
+        <div id="kpiExceptions" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">0건</div>
+        <div id="kpiExceptionsSub" class="text-xs text-slate-500 mt-1">미등록 0 · 중복 0 · 0원/미청구 0</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="text-xs font-semibold text-slate-500">전월 대비 변동</div>
+        <div id="kpiMoM" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">-</div>
+        <div id="kpiMoMSub" class="text-xs text-slate-500 mt-1">전월 파일 업로드 시 자동 분석</div>
+      </div>
+    </section>
+
+    <!-- Main Workspace Tabs -->
+    <section id="workspaceSection" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="border-b border-slate-200 bg-slate-50/70 px-4 pt-2 flex items-center gap-1 overflow-x-auto">
+        <button data-tab="summary" type="button" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-indigo-600 text-indigo-700 whitespace-nowrap cursor-pointer">
+          1. 부서별 요약 &amp; 검증
+        </button>
+        <button data-tab="detail" type="button" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap cursor-pointer">
+          2. 번호별 상세 · 행 추가
+        </button>
+        <button data-tab="exceptions" type="button" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap cursor-pointer flex items-center gap-1.5">
+          <span>3. 예외 진단 &amp; 전월 비교</span>
+          <span id="tabExceptionBadge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">0</span>
+        </button>
+        <button data-tab="mail" type="button" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap cursor-pointer">
+          4. 책임자별 메일 요약
+        </button>
+      </div>
+
+      <!-- Tab 1 -->
+      <div id="panel-summary" class="tab-panel p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs text-slate-500">부서번호 옆 버튼을 눌러 부서별 세부 계정을 접거나 펼칠 수 있습니다.</p>
+          <button id="btnToggleAllSummaryDepts" type="button" class="px-3 py-1 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition-colors cursor-pointer">
+            모두 접기
+          </button>
+        </div>
+        <div class="overflow-x-auto table-scroll border border-slate-200 rounded-xl">
+          <table class="min-w-full text-xs sm:text-sm text-left border-collapse">
+            <thead class="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
+              <tr>
+                <th class="px-3 py-2.5 text-center">부서번호</th>
+                <th class="px-3 py-2.5">부서명</th>
+                <th class="px-3 py-2.5 text-center">집행계정</th>
+                <th class="px-3 py-2.5 text-center">계정책임자</th>
+                <th class="px-3 py-2.5 text-right">회선 수</th>
+                <th class="px-3 py-2.5 text-right">계정별 합계</th>
+                <th class="px-3 py-2.5 text-right">부서 합계</th>
+                <th class="px-3 py-2.5 text-center">정산 검증</th>
+              </tr>
+            </thead>
+            <tbody id="tbodySummary" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 2 -->
+      <div id="panel-detail" class="tab-panel hidden p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="detailDeptFilter" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="">전체 부서</option>
+            </select>
+            <input id="detailSearchInput" type="text" placeholder="성명, 내선번호, 집행계정 검색..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs w-56 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <button id="btnToggleAddRow" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-colors cursor-pointer">
+            + 기존 내역에 행 추가
+          </button>
+        </div>
+
+        <div id="addDetailRowForm" class="hidden bg-indigo-50/50 border border-indigo-200 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-indigo-800">당월 요금 상세 내역에 새 행 직접 추가</span>
+            <button id="btnCancelAddRow" type="button" class="text-xs text-slate-500 hover:text-slate-700 cursor-pointer">닫기</button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">부서번호 *</label>
+              <input id="addDeptNum" list="deptNumDatalist" type="text" placeholder="예: 1000" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+              <datalist id="deptNumDatalist"></datalist>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">부서명</label>
+              <input id="addDeptName" type="text" placeholder="자동 입력 또는 직접 입력" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">성명</label>
+              <input id="addUserName" type="text" placeholder="예: 홍길동" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">내선번호 (4자리) *</label>
+              <input id="addPhone" type="text" placeholder="예: 1001" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">전화요금 (원) *</label>
+              <input id="addAmount" type="number" placeholder="예: 6500" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+              <input id="addSyncDeptTotal" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+              <span>부서별요금 검증 기준 합계·회선수에도 함께 가산</span>
+            </label>
+            <button id="btnConfirmAddRow" type="button" class="px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 cursor-pointer">
+              행 추가 적용
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto table-scroll border border-slate-200 rounded-xl max-h-[540px]">
+          <table class="min-w-full text-xs sm:text-sm text-left border-collapse">
+            <thead class="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200 sticky top-0 z-10">
+              <tr>
+                <th class="px-3 py-2.5 text-center">부서번호</th>
+                <th class="px-3 py-2.5">부서명</th>
+                <th class="px-3 py-2.5 text-center">성명</th>
+                <th class="px-3 py-2.5 text-center">내선번호</th>
+                <th class="px-3 py-2.5 text-right">전화요금</th>
+                <th class="px-3 py-2.5 text-center">집행계정</th>
+                <th class="px-3 py-2.5 text-center">계정책임자</th>
+                <th class="px-3 py-2.5 text-center">관리</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyDetail" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 3 -->
+      <div id="panel-exceptions" class="tab-panel hidden p-4 sm:p-5 space-y-6">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button data-ex-sec="unregistered" type="button" class="btn-toggle-ex-sec w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs flex items-center justify-center transition-colors cursor-pointer">▾</button>
+              <h3 class="text-sm font-bold text-rose-700">1) 미등록 신규 번호 (즉시 계정 배정 가능)</h3>
+            </div>
+            <span id="countUnregistered" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">0건</span>
+          </div>
+          <div id="exBody-unregistered" class="space-y-2">
+            <div class="overflow-x-auto table-scroll border border-slate-200 rounded-xl">
+              <table class="min-w-full text-xs text-left border-collapse">
+                <thead class="bg-rose-50/70 text-slate-700 font-semibold border-b border-slate-200">
+                  <tr>
+                    <th class="px-3 py-2 text-center">부서번호</th>
+                    <th class="px-3 py-2">부서명</th>
+                    <th class="px-3 py-2 text-center">성명</th>
+                    <th class="px-3 py-2 text-center">내선번호</th>
+                    <th class="px-3 py-2 text-right">당월 요금</th>
+                    <th class="px-3 py-2">집행계정 즉시 배정</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyUnregistered" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+            <div id="manualAssignHistoryBox" class="hidden bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 space-y-1.5">
+              <div class="text-xs font-bold text-emerald-800">이번 세션에서 수동 배정한 번호 (기준표에 즉시 반영됨)</div>
+              <div id="manualAssignHistoryList" class="flex flex-wrap gap-1.5 text-xs"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <button data-ex-sec="duplicate" type="button" class="btn-toggle-ex-sec w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs flex items-center justify-center transition-colors cursor-pointer">▾</button>
+                <h3 class="text-sm font-bold text-amber-700">2) 중복 등록 · 당월 중복 청구 번호</h3>
+              </div>
+              <span id="countDuplicate" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">0건</span>
+            </div>
+            <div id="exBody-duplicate" class="overflow-x-auto table-scroll border border-slate-200 rounded-xl max-h-64">
+              <table class="min-w-full text-xs text-left border-collapse">
+                <thead class="bg-amber-50/70 text-slate-700 font-semibold border-b border-slate-200 sticky top-0">
+                  <tr>
+                    <th class="px-3 py-2 text-center">구분 / 내선번호</th>
+                    <th class="px-3 py-2">상세 위치 (부서 · 집행계정 · 내역)</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyDuplicate" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <button data-ex-sec="zeroBill" type="button" class="btn-toggle-ex-sec w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs flex items-center justify-center transition-colors cursor-pointer">▾</button>
+                <h3 class="text-sm font-bold text-slate-700">3) 0원/미청구 번호 (해지 의심)</h3>
+              </div>
+              <span id="countZeroBill" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">0건</span>
+            </div>
+            <div id="exBody-zeroBill" class="overflow-x-auto table-scroll border border-slate-200 rounded-xl max-h-64">
+              <table class="min-w-full text-xs text-left border-collapse">
+                <thead class="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200 sticky top-0">
+                  <tr>
+                    <th class="px-3 py-2 text-center">유형</th>
+                    <th class="px-3 py-2 text-center">부서 / 집행계정</th>
+                    <th class="px-3 py-2 text-center">내선번호</th>
+                    <th class="px-3 py-2 text-center">기준표 제외</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyZeroBill" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button data-ex-sec="mom" type="button" class="btn-toggle-ex-sec w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs flex items-center justify-center transition-colors cursor-pointer">▾</button>
+              <h3 class="text-sm font-bold text-indigo-700">4) 전월 대비 변동 분석 (신규 발급 · 제외 번호 · 요금 급증 +30%↑)</h3>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button data-mom="all" type="button" class="mom-chip px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-600 text-white cursor-pointer">전체</button>
+              <button data-mom="new" type="button" class="mom-chip px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer">신규 발급</button>
+              <button data-mom="removed" type="button" class="mom-chip px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer">제외(빠짐)</button>
+              <button data-mom="surge" type="button" class="mom-chip px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer">요금 급증</button>
+            </div>
+          </div>
+          <div id="exBody-mom" class="overflow-x-auto table-scroll border border-slate-200 rounded-xl max-h-72">
+            <table class="min-w-full text-xs text-left border-collapse">
+              <thead class="bg-indigo-50/70 text-slate-700 font-semibold border-b border-slate-200 sticky top-0">
+                <tr>
+                  <th class="px-3 py-2 text-center">구분</th>
+                  <th class="px-3 py-2 text-center">부서</th>
+                  <th class="px-3 py-2 text-center">성명</th>
+                  <th class="px-3 py-2 text-center">내선번호</th>
+                  <th class="px-3 py-2 text-right">전월 요금</th>
+                  <th class="px-3 py-2 text-right">당월 요금</th>
+                  <th class="px-3 py-2 text-right">증감</th>
+                  <th class="px-3 py-2 text-center">조치</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyMoM" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 4 -->
+      <div id="panel-mail" class="tab-panel hidden p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs text-slate-500">계정책임자별로 메일·메신저에 바로 붙여넣을 수 있는 정산 안내 문구입니다.</p>
+          <div class="flex items-center gap-2">
+            <button id="btnToggleAllMailCards" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition-colors cursor-pointer">
+              본문 모두 접기
+            </button>
+            <button id="btnCopyAllMail" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer">
+              전체 책임자 요약 복사
+            </button>
+          </div>
+        </div>
+        <div id="mailCardsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Dedicated Master Editor Modal -->
+  <div id="masterEditorModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">기준표 전용 편집기 (부서 · 집행계정 · 내선번호)</h2>
+          <p class="text-xs text-slate-500 mt-0.5">수정 즉시 정산 요약과 검증에 반영됩니다. 내선번호 칩을 클릭해 수정하거나 쉼표로 여러 개를 한 번에 추가하세요.</p>
+        </div>
+        <button id="btnCloseMasterModal" type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors cursor-pointer">✕</button>
+      </div>
+
+      <div class="px-5 py-3 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="masterSearchInput" type="text" placeholder="부서, 집행계정, 책임자, 내선번호 검색..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs w-56 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
+            <span class="text-[11px] font-semibold text-slate-500">연도 치환</span>
+            <input id="replaceFromInput" type="text" placeholder="26" class="w-12 px-1.5 py-0.5 rounded border border-slate-300 bg-white text-xs font-mono text-center" />
+            <span class="text-xs text-slate-400">→</span>
+            <input id="replaceToInput" type="text" placeholder="27" class="w-12 px-1.5 py-0.5 rounded border border-slate-300 bg-white text-xs font-mono text-center" />
+            <button id="btnBulkReplaceAccount" type="button" class="px-2 py-0.5 rounded-lg bg-slate-800 text-white text-[11px] font-semibold hover:bg-slate-900 cursor-pointer">일괄 변경</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnToggleAllMasterDepts" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition-colors cursor-pointer">
+            모두 접기
+          </button>
+          <button id="btnAddDept" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer">
+            + 부서 추가
+          </button>
+        </div>
+      </div>
+
+      <div id="masterEditorContainer" class="p-5 pb-16 overflow-y-auto table-scroll space-y-4 flex-1 bg-slate-50/50"></div>
+
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-3">
+          <div id="masterModalStats" class="text-xs font-medium text-slate-500">0개 부서 · 0개 계정 · 0개 내선번호</div>
+          <div class="inline-flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1 text-[11px]" title="기준표 엑셀 저장 시 최다 내선 수 기준 자동 확보할 여유 열 수 (5칸 단위)">
+            <span class="font-semibold text-slate-500">엑셀 여유열</span>
+            <button id="btnSpareColsMinus" type="button" class="w-5 h-5 rounded bg-white border border-slate-300 text-slate-600 hover:bg-slate-100 font-bold leading-none cursor-pointer">-</button>
+            <span id="masterSpareColsLabel" class="font-mono font-bold text-indigo-700 px-1 min-w-[38px] text-center">+5칸</span>
+            <button id="btnSpareColsPlus" type="button" class="w-5 h-5 rounded bg-white border border-slate-300 text-slate-600 hover:bg-slate-100 font-bold leading-none cursor-pointer">+</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnModalExportExcel" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors cursor-pointer">
+            기준표(.xlsx) 저장
+          </button>
+          <button id="btnModalExportJson" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-white hover:bg-amber-600 transition-colors cursor-pointer">
+            기준표(.json) 저장
+          </button>
+          <button id="btnDoneMasterEditor" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors cursor-pointer">
+            편집 완료
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Sheet & Column Mapping Modal -->
+  <div id="mappingModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+        <div>
+          <h2 id="mappingModalTitle" class="text-base font-bold text-slate-900">시트 · 열 매핑 설정</h2>
+          <p class="text-xs text-slate-500 mt-0.5">엑셀 시트명이나 열 구조가 변경된 경우 아래에서 직접 지정하면 코드 수정 없이 바로 정산됩니다.</p>
+        </div>
+        <button id="btnCloseMappingModal" type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors cursor-pointer">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto table-scroll space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">상세 요금 시트 *</label>
+            <select id="mapDetailSheet" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">부서 집계 시트 (검증용 · 선택)</label>
+            <select id="mapDeptSheet" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">상세 시트 헤더 행 번호 *</label>
+            <select id="mapHeaderRow" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">부서번호 열 *</label>
+            <select id="mapColDeptNum" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">부서명 열</label>
+            <select id="mapColDeptName" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">성명 열</label>
+            <select id="mapColUser" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">내선번호 열 *</label>
+            <select id="mapColPhone" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">전화요금 열 *</label>
+            <select id="mapColAmount" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"></select>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-xs font-semibold text-slate-600">선택한 상세 시트 상위 미리보기 (1~6행)</div>
+          <div class="overflow-x-auto table-scroll border border-slate-200 rounded-xl">
+            <table id="mappingPreviewTable" class="min-w-full text-[11px] text-left border-collapse"></table>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-white flex justify-end gap-2">
+        <button id="btnCancelMapping" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">취소</button>
+        <button id="btnApplyMapping" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer">매핑 적용 및 재계산</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- User Guide / Help Modal -->
+  <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">전화요금 스튜디오 사용설명서</h2>
+          <p class="text-xs text-slate-500 mt-0.5">기준표 준비(업로드 · 직접 제작)부터 월별 정산 검증 · 엑셀 출력까지 핵심 안내</p>
+        </div>
+        <button id="btnCloseHelpModal" type="button" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors cursor-pointer">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto table-scroll space-y-4 text-xs text-slate-700 leading-relaxed">
+        <!-- Quick Start 3-Step -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5 space-y-1">
+            <div class="font-bold text-indigo-800">STEP 1. 기준표 준비</div>
+            <p class="text-slate-600">기존 기준표(<b>.xlsx / .json</b>)를 올리거나, 파일이 없다면 <b>[새 기준표 직접 만들기]</b>로 바로 제작합니다.</p>
+          </div>
+          <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-1">
+            <div class="font-bold text-emerald-800">STEP 2. 당월·전월 업로드</div>
+            <p class="text-slate-600"><b>당월 전화요금 엑셀</b>을 올리면 자동 분할·검증됩니다. 전월 파일을 함께 올리면 변동·급증도 분석합니다.</p>
+          </div>
+          <div class="rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 space-y-1">
+            <div class="font-bold text-amber-800">STEP 3. 확인 및 저장</div>
+            <p class="text-slate-600">예외 탭에서 미등록 번호를 즉시 배정하고 <b>[결과 엑셀(.xlsx)]</b>과 <b>[최신 기준표]</b>를 내려받습니다.</p>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 p-4 space-y-2">
+          <h3 class="font-bold text-slate-900 text-sm">1. 기준표가 없는 경우 (직접 제작 · 빈 서식 활용)</h3>
+          <ul class="list-disc pl-4 space-y-1 text-slate-600">
+            <li><b>프로그램에서 직접 제작:</b> 업로드 카드 아래 <b>[새 기준표 직접 만들기]</b>를 누르면 전용 편집기가 열립니다. 부서번호·부서명·집행계정·책임자·파스텔 색상·4자리 내선번호(쉼표 다중 입력 가능)를 입력한 뒤 <b>[기준표(.xlsx) 저장]</b> 또는 <b>[기준표(.json) 저장]</b>으로 보관하세요.</li>
+            <li><b>엑셀 서식으로 제작:</b> <b>[기준표 빈 서식(.xlsx) 다운]</b>을 받으면 회선 수 자동 수식(<code>=COUNTA</code>), 앞자리 0 보존 텍스트 서식, 중복 번호 빨간색 자동 경고, 7색 팔레트 작성안내가 포함된 서식이 내려받아집니다.</li>
+            <li><b>연도 변경 1초 처리:</b> 기준표 편집기 상단의 <b>연도 치환(예: 26 → 27)</b>으로 모든 집행계정 코드를 일괄 변경할 수 있습니다.</li>
+          </ul>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 p-4 space-y-2">
+          <h3 class="font-bold text-slate-900 text-sm">2. 엑셀 시트명이나 서식이 변경되었을 때</h3>
+          <ul class="list-disc pl-4 space-y-1 text-slate-600">
+            <li>시트명이 바뀌거나 1행에 문서 제목이 추가되어도 상단 1~10행을 점수제로 스캔해 자동 인식합니다.</li>
+            <li>서식이 크게 달라진 경우 <b>시트·열 매핑 모달</b>이 자동으로 열리며, 언제든 파일 카드 하단의 <b>[매핑 설정]</b> 버튼을 눌러 상세 시트·헤더 행·열 위치를 직접 지정할 수 있습니다.</li>
+          </ul>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 p-4 space-y-2">
+          <h3 class="font-bold text-slate-900 text-sm">3. 결과 엑셀 구성 및 데이터 보안 안내</h3>
+          <ul class="list-disc pl-4 space-y-1 text-slate-600">
+            <li><b>결과 엑셀 4개 시트:</b> <code>1.부서별_계정요약</code>(검증 색상·SUM 수식), <code>번호별요금</code>(계정별 색상·우측 부서 요약표), <code>부서별요금</code>(총합계 포함), <code>_검증로그</code>(미등록·중복·0원/미청구 상세 목록).</li>
+            <li><b>100% 브라우저 로컬 처리:</b> 업로드한 파일과 기준표는 외부 서버로 전송되지 않습니다. 상단의 <b>[단독실행 HTML 다운]</b>으로 개인정보가 전혀 없는 순수 실행 파일을 내려받아 사내 E-Disk나 타 부서에 안전하게 공유할 수 있습니다.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <button id="btnConfirmHelpModal" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer">확인 (닫기)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Confirm Modal (No window.confirm) -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-[55] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 bg-slate-50">
+        <h3 id="confirmModalTitle" class="text-sm font-bold text-slate-900">확인</h3>
+      </div>
+      <div id="confirmModalMessage" class="px-5 py-4 text-xs text-slate-600 leading-relaxed whitespace-pre-line"></div>
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+        <button id="btnConfirmCancel" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">취소</button>
+        <button id="btnConfirmOk" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 cursor-pointer">제외 확인</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

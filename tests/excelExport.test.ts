@@ -1,0 +1,97 @@
+import ExcelJS from 'exceljs';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { computeSettlement } from '../src/engine/calculator';
+import { buildMasterWorkbook } from '../src/engine/masterExporter';
+import { buildResultWorkbook } from '../src/engine/resultExporter';
+import type { BillData, MasterData } from '../src/types';
+
+beforeAll(() => {
+  globalThis.ExcelJS = ExcelJS;
+});
+
+describe('기준표 엑셀 출력 회귀 테스트', () => {
+  it('여유 열은 빈 문자열이 아닌 null로 채워져 COUNTA 빈칸 오카운트가 발생하지 않는다', () => {
+    const depts = [
+      {
+        deptNum: '1000',
+        deptName: '샘플부서A',
+        accounts: [{ code: '26AA0001', manager: '담당자A', colorHex: 'E2EFDA', phones: ['1001', '0102'] }]
+      }
+    ];
+    const { wb, totalPhoneCols } = buildMasterWorkbook(depts, { isTemplate: false, spareCols: 5 });
+    const ws = wb.getWorksheet('계정분할');
+    expect(totalPhoneCols).toBe(10); // maxPhones(2) + 5 = 7 -> 5단위 올림 10
+
+    const row3 = ws.getRow(3);
+    expect(row3.getCell(7).value.result).toBe(2);
+    expect(row3.getCell(8).value).toBe('1001');
+    expect(row3.getCell(9).value).toBe('0102');
+    // 여유 열(10열 이후)은 null이어야 함
+    expect(row3.getCell(10).value).toBeNull();
+    expect(row3.getCell(11).value).toBeNull();
+  });
+
+  it('최다 내선 수가 10개이면 여유열 +5칸 적용 시 15칸으로 자동 확장된다', () => {
+    const phones10 = Array.from({ length: 10 }, (_, i) => String(1000 + i));
+    const depts = [
+      {
+        deptNum: '1000',
+        deptName: '샘플부서A',
+        accounts: [{ code: '26AA0001', manager: '담당자A', colorHex: 'E2EFDA', phones: phones10 }]
+      }
+    ];
+    const { totalPhoneCols, spareActual } = buildMasterWorkbook(depts, { spareCols: 5 });
+    expect(totalPhoneCols).toBe(15);
+    expect(spareActual).toBe(5);
+  });
+});
+
+describe('결과 엑셀 2-Pass 번호별요금 무공백 회귀 테스트', () => {
+  it('부서 첫 행 직후 3~4행에 공백 행이 생기지 않고 요약표가 정확히 정렬된다', () => {
+    const master: MasterData = {
+      fileName: 'm.json',
+      metaInfo: '',
+      depts: [
+        {
+          deptNum: '1000',
+          deptName: '샘플부서A',
+          accounts: [
+            { code: '26AA0001', manager: '담당자A', colorHex: 'E2EFDA', phones: ['1001'] },
+            { code: '26BB0002', manager: '담당자B', colorHex: 'DDEBF7', phones: ['1002', '1003'] }
+          ]
+        },
+        {
+          deptNum: '2000',
+          deptName: '샘플부서B',
+          accounts: [{ code: '26CC0001', manager: '담당자C', colorHex: 'FCE4D6', phones: ['2001'] }]
+        }
+      ]
+    };
+    const current: BillData = {
+      fileName: 'c.xlsx',
+      metaInfo: '',
+      detailRows: [
+        { id: '1', deptNum: '1000', deptName: '샘플부서A', userName: '직원1', phone: '1001', amount: 6000, isManual: false },
+        { id: '2', deptNum: '1000', deptName: '샘플부서A', userName: '직원2', phone: '1002', amount: 7000, isManual: false },
+        { id: '3', deptNum: '1000', deptName: '샘플부서A', userName: '직원3', phone: '1003', amount: 8000, isManual: false },
+        { id: '4', deptNum: '2000', deptName: '샘플부서B', userName: '직원4', phone: '2001', amount: 9000, isManual: false }
+      ]
+    };
+
+    const computed = computeSettlement(master, current, null, []);
+    const wb = buildResultWorkbook({ master, current, prev: null, computed });
+    const ws = wb.getWorksheet('번호별요금');
+
+    // 2~5행까지 A열(부서번호)에 공백이 단 1건도 없어야 함
+    expect(ws.getCell('A2').value).toBe('1000');
+    expect(ws.getCell('A3').value).toBe('1000');
+    expect(ws.getCell('A4').value).toBe('1000');
+    expect(ws.getCell('A5').value).toBe('2000');
+
+    // 우측 요약표: 1000 부서는 2~4행, 2000 부서는 5~7행에 정확히 배치
+    expect(ws.getCell('G2').value).toBe('26AA0001');
+    expect(ws.getCell('G5').value).toBe('26CC0001');
+    expect(ws.getCell('I2').value).toBe('부서 합계');
+    expect(ws.getCell('I4').value.result).toBe(21000);
+  });
+});
