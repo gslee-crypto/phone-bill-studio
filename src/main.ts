@@ -5,10 +5,10 @@ import { exportMasterExcel, exportMasterJson } from './engine/masterExporter';
 import { exportResultExcel } from './engine/resultExporter';
 import { autoDetectBillMapping, extractBillDataFromWorkbook } from './parsers/billParser';
 import { parseMasterFile } from './parsers/masterParser';
-import { AppState } from './state';
+import { AppState, applyNewMaster } from './state';
 import type { BillData, TabKey } from './types';
-import { bindDetailTabEvents, renderDetailTab } from './ui/detailTab';
-import { bindExceptionsTabEvents, renderExceptionsTab } from './ui/exceptionsTab';
+import { bindDetailTabEvents, renderDetailTab, resetDetailVisibleLimit } from './ui/detailTab';
+import { bindExceptionsTabEvents, renderExceptionsTab, resetExceptionHints } from './ui/exceptionsTab';
 import { bindHelpModalEvents, closeHelpModal } from './ui/helpModal';
 import { bindMailTabEvents, renderMailTab } from './ui/mailTab';
 import { bindMappingModalEvents, closeMappingModal, openMappingModal } from './ui/mappingModal';
@@ -25,7 +25,8 @@ import { bindSummaryTabEvents, renderSummaryTab } from './ui/summaryTab';
 import {
   bindTemplateBuilderEvents,
   closeTemplateBuilderModal,
-  openTemplateBuilderModal
+  openTemplateBuilderModal,
+  resetTemplateDraft
 } from './ui/templateBuilderModal';
 import { $, ensureExcelJS, setFileBadge, showToast, syncMomChipUI } from './utils/dom';
 import { escapeHtml, formatMoney } from './utils/format';
@@ -220,6 +221,10 @@ function resetAppState(): void {
   AppState.collapsedExceptionSections.clear();
   AppState.collapsedMailManagers.clear();
 
+  resetDetailVisibleLimit();
+  resetExceptionHints();
+  resetTemplateDraft();
+
   ['exBody-unregistered', 'exBody-duplicate', 'exBody-zeroBill', 'exBody-mom'].forEach(id => {
     $(id)?.classList.remove('hidden');
   });
@@ -284,15 +289,8 @@ function initApp(): void {
     try {
       if (!file.name.toLowerCase().endsWith('.json') && !ensureExcelJS()) return;
       const parsed = await parseMasterFile(file);
-      AppState.master = parsed;
-      AppState.manualAssignLog = [];
-      AppState.removedLog = [];
-      AppState.collapsedMasterDepts.clear();
-      AppState.collapsedSummaryDepts.clear();
-      AppState.collapsedMailManagers.clear();
-      setFileBadge('badgeMaster', `${file.name} (${parsed.depts.length}개 부서)`, 'indigo');
-      $('metaMaster').textContent = parsed.metaInfo || '';
-      $('metaMaster').classList.toggle('hidden', !parsed.metaInfo);
+      applyNewMaster(parsed);
+      resetExceptionHints();
       recomputeAll();
       showToast(`기준표 로드 완료: ${parsed.depts.length}개 부서`, 'success');
     } catch (err: any) {
@@ -319,13 +317,18 @@ function initApp(): void {
   $('btnDownloadStandalone').addEventListener('click', downloadLatestStandaloneFile);
   $('btnLoadSample').addEventListener('click', () => {
     loadDemoSampleData(() => {
+      resetExceptionHints();
+      resetDetailVisibleLimit();
       recomputeAll();
       switchTab('summary');
     });
   });
   $('btnReset').addEventListener('click', resetAppState);
   $('btnDownloadTemplate').addEventListener('click', openTemplateBuilderModal);
-  $('btnStartBlankMaster').addEventListener('click', () => startBlankMaster(recomputeAll));
+  $('btnStartBlankMaster').addEventListener('click', () => {
+    resetExceptionHints();
+    startBlankMaster(recomputeAll);
+  });
 
   $('btnOpenMasterEditor').addEventListener('click', openMasterEditorModal);
   $('btnExportResult').addEventListener('click', exportResultExcel);
@@ -346,7 +349,6 @@ function initApp(): void {
   bindHelpModalEvents();
   bindUpdateBannerEvents();
 
-  // Check for newer version on startup (works in both GitHub Pages & local file:// HTML)
   checkForAppUpdate(false);
 
   document.addEventListener('keydown', e => {

@@ -3,15 +3,21 @@ import { AppState, nextManualRowId } from '../state';
 import { $, debounce, setFileBadge, showToast } from '../utils/dom';
 import { escapeHtml, formatMoney, getTodayStamp, normalizePhone, normalizeStr, parseNum, sanitizeHex } from '../utils/format';
 
-// [Step R2] 300건 초과 시 점진적 청크 렌더링으로 검색/필터 지연 원천 차단
 const CHUNK_SIZE = 300;
 let currentVisibleLimit = CHUNK_SIZE;
+
+export function resetDetailVisibleLimit(): void {
+  currentVisibleLimit = CHUNK_SIZE;
+  $('btnClearDetailSearch')?.classList.add('hidden');
+}
 
 export function renderDetailTab(): void {
   const c = AppState.computed;
   if (!c) return;
   const q = AppState.detailSearch.toLowerCase();
   const deptF = AppState.detailDeptFilter;
+
+  $('btnClearDetailSearch')?.classList.toggle('hidden', !AppState.detailSearch);
 
   const list = c.classifiedDetails.filter(r => {
     if (deptF && r.deptNum !== deptF) return false;
@@ -80,7 +86,8 @@ export function bindDetailTabEvents(onRecompute: () => void): void {
     renderDetailTab();
   });
 
-  $<HTMLInputElement>('detailSearchInput').addEventListener(
+  const searchInput = $<HTMLInputElement>('detailSearchInput');
+  searchInput.addEventListener(
     'input',
     debounce((e: Event) => {
       AppState.detailSearch = (e.target as HTMLInputElement).value.trim();
@@ -89,6 +96,16 @@ export function bindDetailTabEvents(onRecompute: () => void): void {
       renderDetailTab();
     }, 150)
   );
+
+  // [P3 UX] 검색어 1클릭 초기화 버튼
+  $('btnClearDetailSearch')?.addEventListener('click', () => {
+    searchInput.value = '';
+    AppState.detailSearch = '';
+    currentVisibleLimit = CHUNK_SIZE;
+    AppState.dirtyTabs.add('detail');
+    renderDetailTab();
+    searchInput.focus();
+  });
 
   $('btnToggleAddRow').addEventListener('click', () => {
     $('addDetailRowForm').classList.toggle('hidden');

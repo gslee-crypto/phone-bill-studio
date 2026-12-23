@@ -72,9 +72,6 @@ export function nextActionLogId(): number {
   return actionLogSeq++;
 }
 
-/**
- * [Step R1] 기준표 교체 시 중복으로 실행되던 초기화·배지 갱신을 단일 헬퍼로 통합
- */
 export function applyNewMaster(master: MasterData, badgeLabel?: string): void {
   AppState.master = master;
   AppState.manualAssignLog = [];

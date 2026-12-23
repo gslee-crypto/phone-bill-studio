@@ -55,6 +55,17 @@ function copyTextSafe(text: string): boolean {
   return ok;
 }
 
+// [P3 UX] 복사 완료 시 버튼에 1.5초간 '복사됨 ✓' 초록색 피드백 표시
+function flashCopiedFeedback(btn: HTMLElement, defaultText: string, copiedCls: string): void {
+  const origClass = btn.className;
+  btn.textContent = '복사됨 ✓';
+  btn.className = copiedCls;
+  setTimeout(() => {
+    btn.textContent = defaultText;
+    btn.className = origClass;
+  }, 1500);
+}
+
 export function renderMailTab(): void {
   const groups = buildManagerMailGroups();
   const allCollapsed = groups.length > 0 && groups.every(g => AppState.collapsedMailManagers.has(g.manager));
@@ -81,7 +92,7 @@ export function renderMailTab(): void {
                 <div class="text-xs text-slate-500">${g.items.length}개 계정 · ${g.lines}회선 · <b class="text-indigo-700">${formatMoney(g.total)}원</b></div>
               </div>
             </div>
-            <button data-copy-mail="${idx}" type="button" class="btn-copy-mail px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-indigo-50 hover:border-indigo-300 text-xs font-semibold text-slate-700 shrink-0 cursor-pointer">
+            <button data-copy-mail="${idx}" type="button" class="btn-copy-mail px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-indigo-50 hover:border-indigo-300 text-xs font-semibold text-slate-700 shrink-0 cursor-pointer transition-colors">
               복사
             </button>
           </div>
@@ -101,12 +112,20 @@ export function bindMailTabEvents(): void {
     renderMailTab();
   });
 
-  $('btnCopyAllMail').addEventListener('click', () => {
+  $('btnCopyAllMail').addEventListener('click', e => {
     const groups = buildManagerMailGroups();
     if (!groups.length) return;
     const allText = groups.map(formatMailText).join('\n\n------------------------------\n\n');
-    if (copyTextSafe(allText)) showToast('전체 책임자 요약 문구를 복사했습니다.', 'success');
-    else showToast('복사에 실패했습니다. 텍스트를 직접 선택해 복사해 주세요.', 'warning');
+    if (copyTextSafe(allText)) {
+      flashCopiedFeedback(
+        e.currentTarget as HTMLElement,
+        '전체 책임자 요약 복사',
+        'px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white cursor-pointer transition-colors'
+      );
+      showToast('전체 책임자 요약 문구를 복사했습니다.', 'success');
+    } else {
+      showToast('복사에 실패했습니다. 텍스트를 직접 선택해 복사해 주세요.', 'warning');
+    }
   });
 
   $('mailCardsContainer').addEventListener('click', e => {
@@ -125,7 +144,15 @@ export function bindMailTabEvents(): void {
     const groups = buildManagerMailGroups();
     const g = groups[Number(btn.dataset.copyMail)];
     if (!g) return;
-    if (copyTextSafe(formatMailText(g))) showToast(`${g.manager} 책임자 안내 문구를 복사했습니다.`, 'success');
-    else showToast('복사에 실패했습니다. 텍스트를 직접 선택해 복사해 주세요.', 'warning');
+    if (copyTextSafe(formatMailText(g))) {
+      flashCopiedFeedback(
+        btn,
+        '복사',
+        'btn-copy-mail px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-300 text-xs font-bold text-emerald-700 shrink-0 cursor-pointer transition-colors'
+      );
+      showToast(`${g.manager} 책임자 안내 문구를 복사했습니다.`, 'success');
+    } else {
+      showToast('복사에 실패했습니다. 텍스트를 직접 선택해 복사해 주세요.', 'warning');
+    }
   });
 }

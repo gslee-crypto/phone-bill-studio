@@ -1,8 +1,8 @@
 import { DANGER_BTN_CLS, PASTEL_PALETTE } from '../constants';
 import { downloadCustomMasterTemplate } from '../engine/masterExporter';
-import { AppState } from '../state';
+import { applyNewMaster } from '../state';
 import type { MasterDept } from '../types';
-import { $, setFileBadge, showToast } from '../utils/dom';
+import { $, showToast } from '../utils/dom';
 import { escapeHtml, getTodayStamp, normalizeStr } from '../utils/format';
 import { openMasterEditorModal } from './masterEditorModal';
 
@@ -15,7 +15,7 @@ interface TemplateDeptDraft {
 let draftDepts: TemplateDeptDraft[] = [];
 let draftPhoneCols = 10;
 
-function resetDefaultDraft(): void {
+export function resetTemplateDraft(): void {
   draftDepts = [
     { deptNum: '', deptName: '', accountCount: 3 },
     { deptNum: '', deptName: '', accountCount: 3 },
@@ -86,7 +86,7 @@ function renderTemplateBuilderList(): void {
 }
 
 export function openTemplateBuilderModal(): void {
-  if (draftDepts.length === 0) resetDefaultDraft();
+  if (draftDepts.length === 0) resetTemplateDraft();
   $<HTMLInputElement>('tplQuickDeptCount').value = String(draftDepts.length);
   $<HTMLInputElement>('tplQuickAccCount').value = String(draftDepts[0]?.accountCount || 3);
   renderTemplateBuilderList();
@@ -196,20 +196,11 @@ export function bindTemplateBuilderEvents(onRecompute: () => void): void {
       showToast('최소 1개 이상의 부서를 구성해 주세요.', 'warning');
       return;
     }
-    AppState.master = {
+    applyNewMaster({
       fileName: `직접작성_기준표_${getTodayStamp()}.json`,
       metaInfo: `직접 작성 모드 (${depts.length}개 부서)`,
       depts
-    };
-    AppState.manualAssignLog = [];
-    AppState.removedLog = [];
-    AppState.collapsedMasterDepts.clear();
-    AppState.collapsedSummaryDepts.clear();
-    AppState.collapsedMailManagers.clear();
-    setFileBadge('badgeMaster', `${AppState.master.fileName} (${depts.length}개 부서)`, 'indigo');
-    $('metaMaster').textContent = AppState.master.metaInfo;
-    $('metaMaster').classList.remove('hidden');
-
+    });
     closeTemplateBuilderModal();
     onRecompute();
     openMasterEditorModal();

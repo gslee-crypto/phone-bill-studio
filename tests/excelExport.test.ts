@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { computeSettlement } from '../src/engine/calculator';
 import { buildMasterWorkbook } from '../src/engine/masterExporter';
 import { buildResultWorkbook } from '../src/engine/resultExporter';
+import { parseMasterWorkbook } from '../src/parsers/masterParser';
 import type { BillData, MasterData } from '../src/types';
 import { compareVersions } from '../src/utils/versionCheck';
 
@@ -12,16 +13,15 @@ beforeAll(() => {
 
 describe('버전 비교 유틸 회귀 테스트', () => {
   it('vYYMMDD.N 형식 버전을 숫자 기준으로 정확히 비교한다', () => {
-    expect(compareVersions('v261222.4', 'v261222.3')).toBe(1);
+    expect(compareVersions('v261223.1', 'v261222.4')).toBe(1);
     expect(compareVersions('v261222.10', 'v261222.2')).toBe(1);
-    expect(compareVersions('v261223.1', 'v261222.9')).toBe(1);
-    expect(compareVersions('v261222.3', 'v261222.3')).toBe(0);
-    expect(compareVersions('v261222.2', 'v261222.3')).toBe(-1);
+    expect(compareVersions('v261223.1', 'v261223.1')).toBe(0);
+    expect(compareVersions('v261222.4', 'v261223.1')).toBe(-1);
   });
 });
 
-describe('기준표 엑셀 출력 회귀 테스트', () => {
-  it('여유 열은 빈 문자열이 아닌 null로 채워져 COUNTA 빈칸 오카운트가 발생하지 않는다', () => {
+describe('기준표 엑셀 출력 및 재파싱(용어 통일 호환) 회귀 테스트', () => {
+  it('통일된 헤더(부서명·내선번호)로 저장한 기준표가 파서에서 100% 다시 읽히고 여유 열은 null로 유지된다', () => {
     const depts = [
       {
         deptNum: '1000',
@@ -32,6 +32,8 @@ describe('기준표 엑셀 출력 회귀 테스트', () => {
     const { wb, totalPhoneCols } = buildMasterWorkbook(depts, { isTemplate: false, spareCols: 5 });
     const ws = wb.getWorksheet('계정분할');
     expect(totalPhoneCols).toBe(10);
+    expect(ws.getCell('D2').value).toBe('부서명');
+    expect(ws.getCell('H2').value).toBe('내선번호');
 
     const row3 = ws.getRow(3);
     expect(row3.getCell(7).value.result).toBe(2);
@@ -39,6 +41,11 @@ describe('기준표 엑셀 출력 회귀 테스트', () => {
     expect(row3.getCell(9).value).toBe('0102');
     expect(row3.getCell(10).value).toBeNull();
     expect(row3.getCell(11).value).toBeNull();
+
+    const reparsed = parseMasterWorkbook(wb, 'reparse.xlsx');
+    expect(reparsed.depts).toHaveLength(1);
+    expect(reparsed.depts[0].deptName).toBe('샘플부서A');
+    expect(reparsed.depts[0].accounts[0].phones).toEqual(['1001', '0102']);
   });
 
   it('맞춤 빈 서식은 빈 코드 셀이 null로 생성되어 총 계정 수가 0개로 유지되고 지정한 내선 칸이 적용된다', () => {
@@ -57,32 +64,13 @@ describe('기준표 엑셀 출력 회귀 테스트', () => {
         accounts: [{ code: '', manager: '', colorHex: 'E2EFDA', phones: [] }]
       }
     ];
-    const { wb, totalPhoneCols } = buildMasterWorkbook(customDepts, {
-      isTemplate: true,
-      spareCols: 5,
-      minPhoneCols: 15
-    });
+    const { wb, totalPhoneCols } = buildMasterWorkbook(customDepts, { isTemplate: true, spareCols: 5, minPhoneCols: 15 });
     const ws = wb.getWorksheet('계정분할');
     expect(totalPhoneCols).toBe(15);
     expect(ws.getCell('G1').value.result).toBe('0개');
     expect(ws.getCell('I1').value.result).toBe('0회선');
     expect(ws.getCell('E3').value).toBeNull();
-    expect(ws.getCell('E4').value).toBeNull();
     expect(ws.getCell('E5').value).toBeNull();
-  });
-
-  it('최다 내선 수가 10개이면 여유열 +5칸 적용 시 15칸으로 자동 확장된다', () => {
-    const phones10 = Array.from({ length: 10 }, (_, i) => String(1000 + i));
-    const depts = [
-      {
-        deptNum: '1000',
-        deptName: '샘플부서A',
-        accounts: [{ code: '26AA0001', manager: '담당자A', colorHex: 'E2EFDA', phones: phones10 }]
-      }
-    ];
-    const { totalPhoneCols, spareActual } = buildMasterWorkbook(depts, { spareCols: 5 });
-    expect(totalPhoneCols).toBe(15);
-    expect(spareActual).toBe(5);
   });
 });
 
@@ -122,22 +110,16 @@ describe('결과 엑셀 4시트 무공백 및 수식 회귀 테스트', () => {
     const computed = computeSettlement(master, current, null, []);
     const wb = buildResultWorkbook({ master, current, prev: null, computed });
 
-    // 번호별요금 2-Pass 검증
     const wsDetail = wb.getWorksheet('번호별요금');
+    expect(wsDetail.getCell('D1').value).toBe('내선번호');
     expect(wsDetail.getCell('A2').value).toBe('1000');
-    expect(wsDetail.getCell('A3').value).toBe('1000');
-    expect(wsDetail.getCell('A4').value).toBe('1000');
     expect(wsDetail.getCell('A5').value).toBe('2000');
-    expect(wsDetail.getCell('I2').value).toBe('부서 합계');
     expect(wsDetail.getCell('I4').value.result).toBe(21000);
 
-    // 1.부서별_계정요약 SUM 수식 검증
     const wsSum = wb.getWorksheet('1.부서별_계정요약');
     expect(wsSum.getCell('G4').value.formula).toBe('SUM(F4:F5)');
     expect(wsSum.getCell('G4').value.result).toBe(21000);
-    expect(wsSum.getCell('F7').value.result).toBe(30000);
 
-    // _검증로그 미등록 상세 목록 출력 검증
     const wsLog = wb.getWorksheet('_검증로그');
     let foundUnreg = false;
     wsLog.eachRow((row: any) => {

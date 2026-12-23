@@ -2,6 +2,8 @@ import { AppState } from '../state';
 import { $ } from '../utils/dom';
 import { escapeHtml, formatMoney, sanitizeHex } from '../utils/format';
 
+let mismatchCycleIdx = 0;
+
 export function renderSummaryTab(): void {
   const c = AppState.computed;
   if (!c) return;
@@ -11,6 +13,20 @@ export function renderSummaryTab(): void {
   const toggleAllBtn = $('btnToggleAllSummaryDepts');
   if (toggleAllBtn) {
     toggleAllBtn.textContent = allCollapsed ? '모두 펼치기' : '모두 접기';
+  }
+
+  // [P2 UX] 불일치 부서 바로가기 배지 갱신
+  const mismatchedDepts = validDepts.filter(d => d.status === '불일치');
+  const mismatchWrap = $('summaryMismatchBadgeWrap');
+  if (mismatchWrap) {
+    if (mismatchedDepts.length > 0) {
+      mismatchWrap.innerHTML = `<button id="btnJumpMismatchDept" type="button" class="px-2.5 py-1 rounded-xl text-xs font-bold bg-rose-100 text-rose-700 border border-rose-200 hover:bg-rose-200 transition-colors cursor-pointer" title="클릭하면 불일치 부서로 바로 스크롤합니다">⚠ 불일치 ${mismatchedDepts.length}개 부서 바로가기 ↓</button>`;
+      mismatchWrap.classList.remove('hidden');
+    } else {
+      mismatchWrap.innerHTML = '';
+      mismatchWrap.classList.add('hidden');
+      mismatchCycleIdx = 0;
+    }
   }
 
   if (!c.byDeptList.length) {
@@ -35,10 +51,11 @@ export function renderSummaryTab(): void {
         ? `<div class="text-[10px] text-rose-500 mt-0.5">기준: ${formatMoney(deptObj.refTotal)} (${deptObj.refCount}건)</div>`
         : '';
     const toggleBtn = `<button type="button" data-summary-dept="${escapeHtml(deptObj.deptNum)}" class="btn-toggle-summary-dept inline-flex items-center justify-center w-5 h-5 mr-1 rounded hover:bg-slate-200 text-slate-500 text-[11px] cursor-pointer" title="${isCollapsed ? '펼치기' : '접기'}">${isCollapsed ? '▸' : '▾'}</button>`;
+    const rowAttr = `data-summary-row-dept="${escapeHtml(deptObj.deptNum)}"`;
 
     if (isCollapsed) {
       html += `
-        <tr class="border-t-2 border-slate-200 bg-slate-50/70">
+        <tr ${rowAttr} class="border-t-2 border-slate-200 bg-slate-50/70">
           <td class="px-3 py-2.5 text-center font-bold border-r border-slate-100 whitespace-nowrap">${toggleBtn}${escapeHtml(deptObj.deptNum)}</td>
           <td class="px-3 py-2.5 font-semibold border-r border-slate-100">${escapeHtml(deptObj.deptName)}</td>
           <td colspan="2" class="px-3 py-2 text-center text-xs text-slate-500">${rows.length}개 계정 접힘 (클릭하여 펼치기)</td>
@@ -56,7 +73,7 @@ export function renderSummaryTab(): void {
     rows.forEach((r, idx) => {
       const isFirst = idx === 0;
       const borderTop = isFirst ? 'border-t-2 border-slate-200' : '';
-      html += `<tr class="${borderTop}">`;
+      html += `<tr ${isFirst ? rowAttr : ''} class="${borderTop}">`;
       if (isFirst) {
         html += `
           <td rowspan="${rows.length}" class="px-3 py-2.5 text-center font-bold bg-slate-50/70 align-middle border-r border-slate-100 whitespace-nowrap">${toggleBtn}${escapeHtml(deptObj.deptNum)}</td>
@@ -102,6 +119,25 @@ export function bindSummaryTabEvents(): void {
     if (allCollapsed) AppState.collapsedSummaryDepts.clear();
     else validDepts.forEach(d => AppState.collapsedSummaryDepts.add(d.deptNum));
     renderSummaryTab();
+  });
+
+  $('summaryMismatchBadgeWrap')?.addEventListener('click', e => {
+    if (!(e.target as HTMLElement).closest('#btnJumpMismatchDept')) return;
+    const mismatched = (AppState.computed?.byDeptList || []).filter(
+      d => d.summaryRows.length > 0 && d.status === '불일치'
+    );
+    if (!mismatched.length) return;
+    const targetDept = mismatched[mismatchCycleIdx % mismatched.length];
+    mismatchCycleIdx = (mismatchCycleIdx + 1) % mismatched.length;
+
+    const targetRow = $('tbodySummary').querySelector<HTMLElement>(
+      `tr[data-summary-row-dept="${CSS.escape(targetDept.deptNum)}"]`
+    );
+    if (targetRow) {
+      targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      targetRow.classList.add('ring-2', 'ring-rose-500');
+      setTimeout(() => targetRow.classList.remove('ring-2', 'ring-rose-500'), 1400);
+    }
   });
 
   $('tbodySummary').addEventListener('click', e => {

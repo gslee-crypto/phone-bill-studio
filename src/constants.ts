@@ -1,7 +1,7 @@
 import type { BadgeTheme, PastelColor } from './types';
 
-export const APP_VERSION = 'v261222.4';
-export const RELEASE_NOTES = '중복 코드 제거, 상태 단일화, 대용량(300건+) 청크 렌더링, 빌드 URL 검증 게이트 적용';
+export const APP_VERSION = 'v261223.1';
+export const RELEASE_NOTES = '용어 일관성 정리, 불일치 부서 바로가기, 미등록 직전 계정 기억, 검색 초기화 및 복사 완료 표시 개선';
 export const WEB_APP_URL = 'https://gslee-crypto.github.io/phone-bill-studio/';
 export const STANDALONE_FILENAME = '전화요금_스튜디오_단독실행.html';
 

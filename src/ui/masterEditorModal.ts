@@ -111,6 +111,9 @@ export function renderMasterEditorModal(): void {
       const accCodeCounts = new Map<string, number>();
       dept.accounts.forEach(a => accCodeCounts.set(a.code, (accCodeCounts.get(a.code) || 0) + 1));
 
+      // [P2 UX] 필수 입력(부서번호 또는 집행계정) 누락 시 헤더에 '미입력' 배지 표시
+      const hasMissingRequired = !dept.deptNum.trim() || dept.accounts.some(a => !a.code.trim());
+
       return `
       <div class="border ${isDupDept ? 'border-rose-300' : 'border-slate-200'} rounded-xl overflow-visible bg-white shadow-xs">
         <div class="bg-slate-100/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 ${isCollapsed ? 'rounded-xl' : 'border-b border-slate-200 rounded-t-xl'}">
@@ -120,6 +123,7 @@ export function renderMasterEditorModal(): void {
             <input data-didx="${dIdx}" data-field="deptNum" value="${escapeHtml(dept.deptNum)}" placeholder="부서번호" class="master-dept-input px-2.5 py-1 rounded-lg border ${isDupDept ? 'border-rose-400 bg-rose-50' : 'border-slate-300 bg-white'} text-xs font-bold placeholder:text-slate-400 placeholder:font-normal w-24 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             <input data-didx="${dIdx}" data-field="deptName" value="${escapeHtml(dept.deptName)}" placeholder="부서명 입력" class="master-dept-input px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-semibold placeholder:text-slate-400 placeholder:font-normal w-48 sm:w-60 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             <span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-medium text-slate-500">${dept.accounts.length}개 계정 · ${deptPhoneCount}개 내선</span>
+            ${hasMissingRequired ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold" title="부서번호 또는 집행계정 번호가 비어 있습니다">미입력</span>` : ''}
             ${isDupDept ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">중복 부서번호</span>` : ''}
           </div>
           <div class="flex items-center gap-1.5">
@@ -165,7 +169,7 @@ export function renderMasterEditorModal(): void {
                         : ''
                     }
                   </div>
-                  <input data-didx="${dIdx}" data-aidx="${aIdx}" data-field="code" value="${escapeHtml(acc.code)}" placeholder="계정번호" class="master-acc-input px-2.5 py-1.5 rounded-lg border ${isDupAcc ? 'border-amber-400 bg-amber-50' : 'border-slate-300'} font-mono font-bold text-slate-800 placeholder:font-sans placeholder:text-slate-400 placeholder:font-normal w-32 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <input data-didx="${dIdx}" data-aidx="${aIdx}" data-field="code" value="${escapeHtml(acc.code)}" placeholder="집행계정" class="master-acc-input px-2.5 py-1.5 rounded-lg border ${isDupAcc ? 'border-amber-400 bg-amber-50' : 'border-slate-300'} font-mono font-bold text-slate-800 placeholder:font-sans placeholder:text-slate-400 placeholder:font-normal w-32 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                   <input data-didx="${dIdx}" data-aidx="${aIdx}" data-field="manager" value="${escapeHtml(acc.manager)}" placeholder="계정책임자" class="master-acc-input px-2.5 py-1.5 rounded-lg border border-slate-300 font-medium placeholder:text-slate-400 placeholder:font-normal w-28 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                   <span class="text-[11px] text-slate-400 font-medium">내선 ${acc.phones.length}개</span>
                   ${isDupAcc ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold">중복 계정</span>` : ''}
@@ -193,7 +197,7 @@ export function renderMasterEditorModal(): void {
                   .join('')}
 
                 <div class="inline-flex items-center gap-1">
-                  <input data-add-phone-input="${dIdx}:${aIdx}" type="text" placeholder="번호 입력 (쉼표 다중)" class="input-add-phone px-2.5 py-1 rounded-lg border border-dashed border-slate-300 text-xs font-mono placeholder:font-sans placeholder:text-slate-400 w-48 focus:outline-none focus:border-indigo-500" />
+                  <input data-add-phone-input="${dIdx}:${aIdx}" type="text" placeholder="내선번호 입력 (쉼표 다중)" class="input-add-phone px-2.5 py-1 rounded-lg border border-dashed border-slate-300 text-xs font-mono placeholder:font-sans placeholder:text-slate-400 w-48 focus:outline-none focus:border-indigo-500" />
                   <button data-add-phone-btn="${dIdx}:${aIdx}" type="button" class="btn-add-phone px-2.5 py-1 rounded-lg bg-slate-800 text-white text-xs font-semibold hover:bg-slate-900 cursor-pointer">+ 추가</button>
                 </div>
               </div>

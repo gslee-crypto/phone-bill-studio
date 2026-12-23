@@ -1,8 +1,8 @@
-import { AppState } from '../state';
+import { AppState, applyNewMaster } from '../state';
 import { $, setFileBadge, showToast } from '../utils/dom';
 
 export function loadDemoSampleData(onLoaded: () => void): void {
-  AppState.master = {
+  applyNewMaster({
     fileName: '샘플_계정분할_기준표.json',
     metaInfo: 'JSON 형식 (가상 샘플)',
     depts: [
@@ -24,7 +24,7 @@ export function loadDemoSampleData(onLoaded: () => void): void {
         ]
       }
     ]
-  };
+  });
 
   AppState.current = {
     fileName: '샘플_당월_전화요금.xlsx',
@@ -59,15 +59,6 @@ export function loadDemoSampleData(onLoaded: () => void): void {
 
   AppState.currentRaw = null;
   AppState.prevRaw = null;
-  AppState.manualAssignLog = [];
-  AppState.removedLog = [];
-  AppState.collapsedMasterDepts.clear();
-  AppState.collapsedSummaryDepts.clear();
-  AppState.collapsedMailManagers.clear();
-
-  setFileBadge('badgeMaster', '샘플_계정분할_기준표.json (2개 부서)', 'indigo');
-  $('metaMaster').textContent = 'JSON 형식 (가상 샘플)';
-  $('metaMaster').classList.remove('hidden');
 
   setFileBadge('badgeCurrent', '샘플_당월_전화요금.xlsx (6건)', 'emerald');
   $('metaCurrent').textContent = '가상 샘플 데이터';

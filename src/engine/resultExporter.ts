@@ -1,4 +1,10 @@
-import { APP_VERSION, EXCEL_HEADER_FILL, EXCEL_THIN_BORDER } from '../constants';
+import {
+  APP_VERSION,
+  EXCEL_BASE_FONT,
+  EXCEL_CENTER_ALIGN,
+  EXCEL_HEADER_FILL,
+  EXCEL_THIN_BORDER
+} from '../constants';
 import { AppState } from '../state';
 import type { BillData, ComputedSettlement, MasterData } from '../types';
 import { ensureExcelJS, showToast, triggerDownload } from '../utils/dom';
@@ -14,12 +20,12 @@ export interface ResultExportContext {
 
 export function writeDetailSheet(wb: any, ctx: ResultExportContext): void {
   const ws = wb.addWorksheet('번호별요금');
-  const headerRow = ws.addRow(['부서번호', '부서명', '성명', '전화번호', '전화요금']);
+  const headerRow = ws.addRow(['부서번호', '부서명', '성명', '내선번호', '전화요금']);
   headerRow.height = 24;
   for (let c = 1; c <= 5; c++) {
     const cell = headerRow.getCell(c);
-    cell.font = { name: '맑은 고딕', size: 10, bold: true, color: { argb: 'FF1E293B' } };
-    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+    cell.font = { ...EXCEL_BASE_FONT, bold: true };
+    cell.alignment = EXCEL_CENTER_ALIGN;
     cell.fill = EXCEL_HEADER_FILL;
     cell.border = EXCEL_THIN_BORDER;
   }
@@ -35,7 +41,6 @@ export function writeDetailSheet(wb: any, ctx: ResultExportContext): void {
     return a.deptNum.localeCompare(b.deptNum, 'ko');
   });
 
-  // PASS 1: Sequential detail rows (zero blank rows guaranteed)
   let prevDept = '';
   const deptFirstRows: Array<{ deptNum: string; startRow: number }> = [];
 
@@ -53,8 +58,7 @@ export function writeDetailSheet(wb: any, ctx: ResultExportContext): void {
     for (let c = 1; c <= 5; c++) {
       const cell = row.getCell(c);
       cell.font = {
-        name: '맑은 고딕',
-        size: 10,
+        ...EXCEL_BASE_FONT,
         bold: !r.matched && (c === 3 || c === 4),
         color: { argb: r.matched ? 'FF1E293B' : 'FFB91C1C' }
       };
@@ -69,7 +73,6 @@ export function writeDetailSheet(wb: any, ctx: ResultExportContext): void {
     }
   });
 
-  // PASS 2: Right-side department summary blocks via getCell()
   let nextAllowedSummaryRow = 2;
   let maxRightCol = 10;
 
@@ -97,11 +100,10 @@ export function writeDetailSheet(wb: any, ctx: ResultExportContext): void {
       c3.value = acc.total;
       c3.numFmt = '#,##0';
       [c1, c2, c3].forEach((cc, i) => {
-        cc.font = { name: '맑은 고딕', size: 10, bold: i === 2, color: { argb: 'FF1E293B' } };
+        cc.font = { ...EXCEL_BASE_FONT, bold: i === 2 };
         cc.alignment = { vertical: 'middle', horizontal: i === 2 ? 'right' : 'center' };
         cc.border = EXCEL_THIN_BORDER;
-        if (i < 2) cc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + hex } };
-        else cc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
+        cc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: i < 2 ? 'FF' + hex : 'FFFFFFFF' } };
       });
     });
 
@@ -113,8 +115,8 @@ export function writeDetailSheet(wb: any, ctx: ResultExportContext): void {
     const totLbl2 = ws.getCell(sRowIdx + 1, totCol);
     totLbl1.value = '부서 합계';
     [totLbl1, totLbl2].forEach(cc => {
-      cc.font = { name: '맑은 고딕', size: 9, bold: true, color: { argb: 'FF334155' } };
-      cc.alignment = { vertical: 'middle', horizontal: 'center' };
+      cc.font = { ...EXCEL_BASE_FONT, size: 9, bold: true, color: { argb: 'FF334155' } };
+      cc.alignment = EXCEL_CENTER_ALIGN;
       cc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
       cc.border = EXCEL_THIN_BORDER;
     });
@@ -124,7 +126,7 @@ export function writeDetailSheet(wb: any, ctx: ResultExportContext): void {
     const lastAccLetter = colIndexToLetter(totCol - 1);
     totCell.value = { formula: `SUM(${firstAccLetter}${sRowIdx + 2}:${lastAccLetter}${sRowIdx + 2})`, result: combinedTotal };
     totCell.numFmt = '#,##0';
-    totCell.font = { name: '맑은 고딕', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+    totCell.font = { ...EXCEL_BASE_FONT, bold: true, color: { argb: 'FF0F172A' } };
     totCell.alignment = { vertical: 'middle', horizontal: 'right' };
     totCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
     totCell.border = EXCEL_THIN_BORDER;
@@ -149,8 +151,8 @@ export function writeDeptSummarySheet(wb: any, ctx: ResultExportContext): void {
   const hRow = ws.addRow(['부서번호', '부서명', '전화요금', '회선 수']);
   hRow.height = 24;
   hRow.eachCell((cell: any) => {
-    cell.font = { name: '맑은 고딕', size: 10, bold: true, color: { argb: 'FF1E293B' } };
-    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+    cell.font = { ...EXCEL_BASE_FONT, bold: true };
+    cell.alignment = EXCEL_CENTER_ALIGN;
     cell.fill = EXCEL_HEADER_FILL;
     cell.border = EXCEL_THIN_BORDER;
   });
@@ -168,7 +170,7 @@ export function writeDeptSummarySheet(wb: any, ctx: ResultExportContext): void {
     row.getCell(3).numFmt = '#,##0';
     row.getCell(4).numFmt = '#,##0';
     row.eachCell((cell: any, c: number) => {
-      cell.font = { name: '맑은 고딕', size: 10, color: { argb: 'FF1E293B' } };
+      cell.font = { ...EXCEL_BASE_FONT };
       cell.alignment = { vertical: 'middle', horizontal: c >= 3 ? 'right' : c === 2 ? 'left' : 'center' };
       cell.border = EXCEL_THIN_BORDER;
     });
@@ -178,18 +180,13 @@ export function writeDeptSummarySheet(wb: any, ctx: ResultExportContext): void {
   const totRow = ws.addRow(['총 합계', '', null, null]);
   totRow.height = 24;
   ws.mergeCells(totRow.number, 1, totRow.number, 2);
-  if (lastDataRow >= 2) {
-    totRow.getCell(3).value = { formula: `SUM(C2:C${lastDataRow})`, result: sumTotal };
-    totRow.getCell(4).value = { formula: `SUM(D2:D${lastDataRow})`, result: sumLines };
-  } else {
-    totRow.getCell(3).value = 0;
-    totRow.getCell(4).value = 0;
-  }
+  totRow.getCell(3).value = lastDataRow >= 2 ? { formula: `SUM(C2:C${lastDataRow})`, result: sumTotal } : 0;
+  totRow.getCell(4).value = lastDataRow >= 2 ? { formula: `SUM(D2:D${lastDataRow})`, result: sumLines } : 0;
   totRow.getCell(3).numFmt = '#,##0';
   totRow.getCell(4).numFmt = '#,##0';
   for (let c = 1; c <= 4; c++) {
     const cell = totRow.getCell(c);
-    cell.font = { name: '맑은 고딕', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+    cell.font = { ...EXCEL_BASE_FONT, bold: true, color: { argb: 'FF0F172A' } };
     cell.alignment = { vertical: 'middle', horizontal: c >= 3 ? 'right' : 'center' };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
     cell.border = EXCEL_THIN_BORDER;
@@ -209,8 +206,8 @@ export function writeAISummarySheet(wb: any, ctx: ResultExportContext): void {
   const titleRow = ws.addRow([ctx.current?.titleText || `전화요금 정산 (${getTodayStamp()})`]);
   titleRow.height = 28;
   ws.mergeCells('A1:H1');
-  ws.getCell('A1').font = { name: '맑은 고딕', size: 13, bold: true, color: { argb: 'FF0F172A' } };
-  ws.getCell('A1').alignment = { vertical: 'middle', horizontal: 'center' };
+  ws.getCell('A1').font = { ...EXCEL_BASE_FONT, size: 13, bold: true, color: { argb: 'FF0F172A' } };
+  ws.getCell('A1').alignment = EXCEL_CENTER_ALIGN;
 
   const spacer = ws.addRow([]);
   spacer.height = 8;
@@ -218,8 +215,8 @@ export function writeAISummarySheet(wb: any, ctx: ResultExportContext): void {
   const headerRow = ws.addRow(['부서번호', '부서명', '집행계정', '계정책임자', '회선 수', '계정별 합계', '부서 합계', '정산 검증']);
   headerRow.height = 24;
   headerRow.eachCell((cell: any) => {
-    cell.font = { name: '맑은 고딕', size: 10, bold: true, color: { argb: 'FF1E293B' } };
-    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+    cell.font = { ...EXCEL_BASE_FONT, bold: true };
+    cell.alignment = EXCEL_CENTER_ALIGN;
     cell.fill = EXCEL_HEADER_FILL;
     cell.border = EXCEL_THIN_BORDER;
   });
@@ -254,25 +251,13 @@ export function writeAISummarySheet(wb: any, ctx: ResultExportContext): void {
       const hex = sanitizeHex(r.colorHex);
       for (let c = 1; c <= 8; c++) {
         const cell = row.getCell(c);
-        cell.font = {
-          name: '맑은 고딕',
-          size: 10,
-          bold: c === 1 || c === 7 || c === 8,
-          color: { argb: c === 8 ? statusStyle.font : 'FF1E293B' }
-        };
-        cell.alignment = {
-          vertical: 'middle',
-          horizontal: c === 5 || c === 6 || c === 7 ? 'right' : c === 2 ? 'left' : 'center'
-        };
+        cell.font = { ...EXCEL_BASE_FONT, bold: c === 1 || c === 7 || c === 8, color: { argb: c === 8 ? statusStyle.font : 'FF1E293B' } };
+        cell.alignment = { vertical: 'middle', horizontal: c === 5 || c === 6 || c === 7 ? 'right' : c === 2 ? 'left' : 'center' };
         if (c === 1) cell.numFmt = '@';
         if (c === 5 || c === 6 || c === 7) cell.numFmt = '#,##0';
-        if (c === 3 || c === 4) {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + hex } };
-        } else if (c === 8) {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: statusStyle.fill } };
-        } else if (c === 1 || c === 2 || c === 7) {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAFAFA' } };
-        }
+        if (c === 3 || c === 4) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + hex } };
+        else if (c === 8) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: statusStyle.fill } };
+        else if (c === 1 || c === 2 || c === 7) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAFAFA' } };
         cell.border = EXCEL_THIN_BORDER;
       }
       curRow++;
@@ -288,10 +273,7 @@ export function writeAISummarySheet(wb: any, ctx: ResultExportContext): void {
 
   const lastDataRow = curRow - 1;
   const totRow = ws.addRow([
-    '총 합계',
-    '',
-    '',
-    '',
+    '총 합계', '', '', '',
     lastDataRow >= firstDataRow ? { formula: `SUM(E${firstDataRow}:E${lastDataRow})`, result: ctx.computed.totalLines } : 0,
     lastDataRow >= firstDataRow ? { formula: `SUM(F${firstDataRow}:F${lastDataRow})`, result: ctx.computed.totalAmount } : 0,
     lastDataRow >= firstDataRow ? { formula: `SUM(G${firstDataRow}:G${lastDataRow})`, result: ctx.computed.totalAmount } : 0,
@@ -301,7 +283,7 @@ export function writeAISummarySheet(wb: any, ctx: ResultExportContext): void {
   ws.mergeCells(curRow, 1, curRow, 4);
   for (let c = 1; c <= 8; c++) {
     const cell = totRow.getCell(c);
-    cell.font = { name: '맑은 고딕', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+    cell.font = { ...EXCEL_BASE_FONT, bold: true, color: { argb: 'FF0F172A' } };
     cell.alignment = { vertical: 'middle', horizontal: c >= 5 && c <= 7 ? 'right' : 'center' };
     if (c >= 5 && c <= 7) cell.numFmt = '#,##0';
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
@@ -343,7 +325,7 @@ export function writeAuditLogSheet(wb: any, ctx: ResultExportContext): void {
     const row = ws.addRow(r);
     row.height = idx === 0 ? 24 : 21;
     row.eachCell((cell: any, colIdx: number) => {
-      cell.font = { name: '맑은 고딕', size: 10, bold: idx === 0 || colIdx === 1, color: { argb: 'FF1E293B' } };
+      cell.font = { ...EXCEL_BASE_FONT, bold: idx === 0 || colIdx === 1 };
       cell.alignment = { vertical: 'middle', horizontal: colIdx === 1 ? 'center' : 'left' };
       cell.border = EXCEL_THIN_BORDER;
       if (idx === 0) cell.fill = EXCEL_HEADER_FILL;
@@ -357,14 +339,14 @@ export function writeAuditLogSheet(wb: any, ctx: ResultExportContext): void {
     const tRow = ws.addRow([title, '', '']);
     tRow.height = 22;
     ws.mergeCells(tRow.number, 1, tRow.number, 3);
-    tRow.getCell(1).font = { name: '맑은 고딕', size: 10, bold: true, color: { argb: 'FF1E293B' } };
+    tRow.getCell(1).font = { ...EXCEL_BASE_FONT, bold: true };
     tRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'left' };
 
     const hRow = ws.addRow(headers);
     hRow.height = 22;
     hRow.eachCell((cell: any) => {
-      cell.font = { name: '맑은 고딕', size: 10, bold: true, color: { argb: 'FF1E293B' } };
-      cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      cell.font = { ...EXCEL_BASE_FONT, bold: true };
+      cell.alignment = EXCEL_CENTER_ALIGN;
       cell.fill = EXCEL_HEADER_FILL;
       cell.border = EXCEL_THIN_BORDER;
     });
@@ -373,7 +355,7 @@ export function writeAuditLogSheet(wb: any, ctx: ResultExportContext): void {
       const row = ws.addRow(arr);
       row.height = 20;
       row.eachCell((cell: any, colIdx: number) => {
-        cell.font = { name: '맑은 고딕', size: 10, color: { argb: 'FF334155' } };
+        cell.font = { ...EXCEL_BASE_FONT, color: { argb: 'FF334155' } };
         cell.alignment = { vertical: 'middle', horizontal: colIdx === 1 ? 'center' : 'left' };
         cell.numFmt = '@';
         cell.border = EXCEL_THIN_BORDER;
@@ -386,35 +368,24 @@ export function writeAuditLogSheet(wb: any, ctx: ResultExportContext): void {
     ['부서번호 / 내선번호', '부서명 / 성명', '당월 요금'],
     c.unregistered.map(r => [`${r.deptNum} / ${r.phone}`, `${r.deptName || '-'} / ${r.userName || '-'}`, `${formatMoney(r.amount)}원`])
   );
-
   addSectionTable(
     '■ 중복 등록 · 당월 중복 청구 목록',
     ['구분 / 내선번호', '상세 내역', '건수'],
     c.duplicates.map(d =>
       d.kind === 'billing'
-        ? [
-            `당월 중복청구 / ${d.phone}`,
-            `${d.deptNum} 부서 (${d.rows.map(r => `${r.userName || '-'}:${formatMoney(r.amount)}원`).join(', ')})`,
-            `${d.rows.length}건`
-          ]
+        ? [`당월 중복청구 / ${d.phone}`, `${d.deptNum} 부서 (${d.rows.map(r => `${r.userName || '-'}:${formatMoney(r.amount)}원`).join(', ')})`, `${d.rows.length}건`]
         : [`기준표 중복 / ${d.phone}`, d.occs.map(o => `${o.deptNum}(${o.code}/${o.manager})`).join(', '), `${d.occs.length}곳`]
     )
   );
-
   addSectionTable(
     '■ 0원 / 미청구 번호 목록',
     ['유형 / 내선번호', '부서 / 집행계정', '계정책임자'],
-    activeZeros.map(z => [
-      `${z.kind === 'zero_amount' ? '0원 청구' : '미청구'} / ${z.phone}`,
-      `${z.deptNum} ${z.deptName} / ${z.code}`,
-      z.manager || '-'
-    ])
+    activeZeros.map(z => [`${z.kind === 'zero_amount' ? '0원 청구' : '미청구'} / ${z.phone}`, `${z.deptNum} ${z.deptName} / ${z.code}`, z.manager || '-'])
   );
 
   ws.getColumn(1).width = 24;
   ws.getColumn(2).width = 48;
   ws.getColumn(3).width = 26;
-
   ws.views = [{ state: 'frozen', ySplit: 1 }];
   ws.pageSetup = { orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
 }
@@ -438,12 +409,7 @@ export async function exportResultExcel(): Promise<void> {
     showToast('저장할 당월 요금 데이터가 없습니다.', 'warning');
     return;
   }
-  const wb = buildResultWorkbook({
-    master: AppState.master,
-    current: AppState.current,
-    prev: AppState.prev,
-    computed: AppState.computed
-  });
+  const wb = buildResultWorkbook({ master: AppState.master, current: AppState.current, prev: AppState.prev, computed: AppState.computed });
   const buf = await wb.xlsx.writeBuffer();
   triggerDownload(
     new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),

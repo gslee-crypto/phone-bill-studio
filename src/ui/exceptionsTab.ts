@@ -4,6 +4,13 @@ import type { MoMFilter } from '../types';
 import { $, showToast, syncMomChipUI } from '../utils/dom';
 import { escapeHtml, formatMoney } from '../utils/format';
 
+// [P1 UX] 부서별 직전 배정 계정 기억 (동일 부서 다건 배정 시 클릭 수 약 50% 단축)
+const lastAssignedAccByDept = new Map<string, number>();
+
+export function resetExceptionHints(): void {
+  lastAssignedAccByDept.clear();
+}
+
 export function renderExceptionsTab(): void {
   const c = AppState.computed;
   if (!c) return;
@@ -19,10 +26,14 @@ export function renderExceptionsTab(): void {
     $('tbodyUnregistered').innerHTML = c.unregistered
       .map((r, idx) => {
         const deptObj = AppState.master?.depts.find(d => d.deptNum === r.deptNum);
+        const preferredIdx = lastAssignedAccByDept.get(r.deptNum) ?? 0;
         const options =
           deptObj && deptObj.accounts.length > 0
             ? deptObj.accounts
-                .map((a, aIdx) => `<option value="${aIdx}">${escapeHtml(a.code)} (${escapeHtml(a.manager)})</option>`)
+                .map((a, aIdx) => {
+                  const sel = aIdx === preferredIdx ? ' selected' : '';
+                  return `<option value="${aIdx}"${sel}>${escapeHtml(a.code)} (${escapeHtml(a.manager)})</option>`;
+                })
                 .join('')
             : '<option value="">해당 부서 계정 없음</option>';
         return `
@@ -203,9 +214,11 @@ export function bindExceptionsTabEvents(onRecompute: () => void): void {
         showToast('배정할 계정을 선택해 주세요.', 'warning');
         return;
       }
+      const aIdxNum = Number(aIdxStr);
       const deptObj = AppState.master?.depts.find(d => d.deptNum === deptNum);
-      const accObj = deptObj?.accounts[Number(aIdxStr)];
+      const accObj = deptObj?.accounts[aIdxNum];
       if (!accObj) return;
+      lastAssignedAccByDept.set(deptNum, aIdxNum);
       if (!accObj.phones.includes(phone)) accObj.phones.push(phone);
       AppState.manualAssignLog.push({ id: nextActionLogId(), deptNum, accRef: accObj, phone });
       onRecompute();
